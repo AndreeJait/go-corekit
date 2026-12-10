@@ -65,6 +65,13 @@ nav:
       - scheduler: packages/scheduler.md
       - idempotency: packages/idempotency.md
       - Testing adapters: packages/testing-adapters.md
+  - Adapter modules:
+      - sql/postgres: packages/sql-postgres.md
+      - sql/mysql: packages/sql-mysql.md
+      - sql/migrate: packages/sql-migrate.md
+      - mongo: packages/mongo.md
+      - cache/redis: packages/cache-redis.md
+      - idempotency stores: packages/idempotency-stores.md
   - Versioning and releases: versioning.md
   - Decisions (ADR):
       - adr/index.md

@@ -28,10 +28,13 @@ Each port has a shared test suite for adapters: see [Testing adapters](testing-a
 
 | Module | Implements | Built on | Status |
 |---|---|---|---|
-| `sql/postgres` | `sqldb` | pgx v5 (+ sqlc friendly) | Planned |
-| `sql/mysql` | `sqldb` | go-sql-driver/mysql (+ sqlc friendly) | Planned |
-| `mongo` | document store helpers | mongo-go-driver v2 | Planned |
-| `cache/redis` | `cache` | go-redis v9 | Planned |
+| [`sql/postgres`](sql-postgres.md) | `sqldb` | pgx v5 (+ sqlc friendly) | Preview |
+| [`sql/mysql`](sql-mysql.md) | `sqldb` | go-sql-driver/mysql (+ sqlc friendly) | Preview |
+| [`sql/migrate`](sql-migrate.md) | migrations for Postgres and MySQL | goose v3 | Preview |
+| [`mongo`](mongo.md) | `sqldb` (sessions) + typed collections | mongo-go-driver v2 | Preview |
+| [`cache/redis`](cache-redis.md) | `cache` | go-redis v9 | Preview |
+| [`idempotency/postgres`](idempotency-stores.md#postgres) | `idempotency` | pgx v5 | Preview |
+| [`idempotency/redis`](idempotency-stores.md#redis) | `idempotency` | go-redis v9 | Preview |
 | `pubsub/kafka` | `pubsub` | franz-go | Planned |
 | `pubsub/rabbitmq` | `pubsub` | amqp091-go | Planned |
 | `pubsub/nats` | `pubsub` | nats.go | Planned |

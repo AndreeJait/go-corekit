@@ -42,4 +42,4 @@ if errors.Is(err, cache.ErrNotFound) {
 For tests and single-instance services. Expired keys are removed on read and by a sweep every 1024
 `Set` calls. Data is lost on restart.
 
-Adapters: `cache/memory` (here) · `cache/redis` (planned, own module).
+Adapters: `cache/memory` (here) · [`cache/redis`](cache-redis.md) (own module).
