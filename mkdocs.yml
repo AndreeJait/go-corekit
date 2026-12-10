@@ -79,6 +79,9 @@ nav:
       - pubsub/nats: packages/pubsub-nats.md
       - pubsub/redisstream: packages/pubsub-redisstream.md
       - outbox stores: packages/outbox-stores.md
+      - http/gin: packages/http-gin.md
+      - http/echo: packages/http-echo.md
+      - rpc/connect: packages/rpc-connect.md
   - Versioning and releases: versioning.md
   - Decisions (ADR):
       - adr/index.md

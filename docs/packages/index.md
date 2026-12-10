@@ -43,9 +43,9 @@ Each port has a shared test suite for adapters: see [Testing adapters](testing-a
 | [`pubsub/redisstream`](pubsub-redisstream.md) | `pubsub` | go-redis v9 (Streams) | Preview |
 | [`outbox/postgres`](outbox-stores.md#postgres) | `outbox` | pgx v5 | Preview |
 | [`outbox/mysql`](outbox-stores.md#mysql) | `outbox` | database/sql (MySQL 8) | Preview |
-| `http/gin` | `httpx` server | Gin | Planned |
-| `http/echo` | `httpx` server | Echo | Planned |
-| `rpc/connect` | gRPC / Connect server and client | connect-go | Planned |
+| [`http/gin`](http-gin.md) | `httpx` conventions (middleware, errors) | Gin v1 | Preview |
+| [`http/echo`](http-echo.md) | `httpx` conventions (middleware, errors) | Echo v5 | Preview |
+| [`rpc/connect`](rpc-connect.md) | gRPC, gRPC-Web and Connect server + client, health, reflection | connect-go | Preview |
 | `scheduler/gocron` | `scheduler` | gocron v2 | Planned |
 | `otel` | Traces and metrics setup | OpenTelemetry | Planned |
 

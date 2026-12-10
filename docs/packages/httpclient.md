@@ -36,7 +36,7 @@ Create one client per dependency in `main.go` and pass it to the adapter that us
 
 `DisableRetry` and `DisableBreaker` turn those off. `Transport` replaces the base transport (the
 transport timeouts are then yours to set). `NewTransport(opts)` gives the round tripper alone, for
-clients you build yourself, such as a Connect client.
+clients you build yourself, such as a [Connect](rpc-connect.md) client.
 
 ## What is retried
 

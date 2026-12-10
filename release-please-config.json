@@ -26,7 +26,10 @@
         "pubsub/nats",
         "pubsub/redisstream",
         "outbox/postgres",
-        "outbox/mysql"
+        "outbox/mysql",
+        "http/gin",
+        "http/echo",
+        "rpc/connect"
       ]
     },
     "sql/postgres": {
@@ -80,6 +83,18 @@
     "outbox/mysql": {
       "release-type": "go",
       "component": "outbox/mysql"
+    },
+    "http/gin": {
+      "release-type": "go",
+      "component": "http/gin"
+    },
+    "http/echo": {
+      "release-type": "go",
+      "component": "http/echo"
+    },
+    "rpc/connect": {
+      "release-type": "go",
+      "component": "rpc/connect"
     }
   }
 }
