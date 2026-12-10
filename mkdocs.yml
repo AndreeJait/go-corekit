@@ -64,6 +64,7 @@ nav:
       - sqldb: packages/sqldb.md
       - scheduler: packages/scheduler.md
       - idempotency: packages/idempotency.md
+      - outbox: packages/outbox.md
       - Testing adapters: packages/testing-adapters.md
   - Adapter modules:
       - sql/postgres: packages/sql-postgres.md

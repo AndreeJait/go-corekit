@@ -10,6 +10,7 @@ the in-memory cache, or Kafka for NATS, does not change behaviour.
 | `scheduler.Locker` | `scheduler/schedulertest` | `schedulertest.RunLocker(t, newLocker)` |
 | `scheduler.Scheduler` | `scheduler/schedulertest` | `schedulertest.RunScheduler(t, newScheduler, newLocker)` |
 | `idempotency.Store` | `idempotency/idempotencytest` | `idempotencytest.Run(t, newStore)` |
+| `outbox.Store` | `outbox/outboxtest` | `outboxtest.Run(t, newStoreAndTxManager)` |
 
 ## Example
 
