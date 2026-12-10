@@ -6,5 +6,11 @@
   "mongo": "0.1.0",
   "cache/redis": "0.1.0",
   "idempotency/postgres": "0.1.0",
-  "idempotency/redis": "0.1.0"
+  "idempotency/redis": "0.1.0",
+  "pubsub/kafka": "0.0.0",
+  "pubsub/rabbitmq": "0.0.0",
+  "pubsub/nats": "0.0.0",
+  "pubsub/redisstream": "0.0.0",
+  "outbox/postgres": "0.0.0",
+  "outbox/mysql": "0.0.0"
 }

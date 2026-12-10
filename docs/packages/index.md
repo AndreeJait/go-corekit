@@ -36,10 +36,12 @@ Each port has a shared test suite for adapters: see [Testing adapters](testing-a
 | [`cache/redis`](cache-redis.md) | `cache` | go-redis v9 | Preview |
 | [`idempotency/postgres`](idempotency-stores.md#postgres) | `idempotency` | pgx v5 | Preview |
 | [`idempotency/redis`](idempotency-stores.md#redis) | `idempotency` | go-redis v9 | Preview |
-| `pubsub/kafka` | `pubsub` | franz-go | Planned |
-| `pubsub/rabbitmq` | `pubsub` | amqp091-go | Planned |
-| `pubsub/nats` | `pubsub` | nats.go | Planned |
-| `pubsub/redisstream` | `pubsub` | go-redis v9 (Streams) | Planned |
+| [`pubsub/kafka`](pubsub-kafka.md) | `pubsub` | franz-go | Preview |
+| [`pubsub/rabbitmq`](pubsub-rabbitmq.md) | `pubsub` | amqp091-go | Preview |
+| [`pubsub/nats`](pubsub-nats.md) | `pubsub` | nats.go (JetStream) | Preview |
+| [`pubsub/redisstream`](pubsub-redisstream.md) | `pubsub` | go-redis v9 (Streams) | Preview |
+| [`outbox/postgres`](outbox-stores.md#postgres) | `outbox` | pgx v5 | Preview |
+| [`outbox/mysql`](outbox-stores.md#mysql) | `outbox` | database/sql (MySQL 8) | Preview |
 | `http/gin` | `httpx` server | Gin | Planned |
 | `http/echo` | `httpx` server | Echo | Planned |
 | `rpc/connect` | gRPC / Connect server and client | connect-go | Planned |
