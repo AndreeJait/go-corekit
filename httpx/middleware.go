@@ -29,15 +29,15 @@ func Chain(h http.Handler, mws ...Middleware) http.Handler {
 const RequestIDHeader = "X-Request-ID"
 
 // RequestID takes the request id from the X-Request-ID header, or makes a
-// new one if it is missing or unsafe (longer than 128 characters or not
-// printable ASCII). It stores the id in the context (see
-// [logger.RequestID], so log records include it) and sets it on the response.
+// new one if it is missing or unsafe (see [ValidRequestID]). It stores the
+// id in the context (see [logger.RequestID], so log records include it) and
+// sets it on the response.
 func RequestID() Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			id := r.Header.Get(RequestIDHeader)
-			if !validID(id) {
-				id = newID()
+			if !ValidRequestID(id) {
+				id = NewRequestID()
 			}
 			w.Header().Set(RequestIDHeader, id)
 			next.ServeHTTP(w, r.WithContext(logger.WithRequestID(r.Context(), id)))
@@ -45,7 +45,10 @@ func RequestID() Middleware {
 	}
 }
 
-func validID(id string) bool {
+// ValidRequestID reports whether a request id from a client is safe to keep:
+// 1 to 128 characters of printable ASCII without spaces. Other transports
+// (gRPC, message headers) use it to treat ids the same way.
+func ValidRequestID(id string) bool {
 	if id == "" || len(id) > 128 {
 		return false
 	}
@@ -57,7 +60,8 @@ func validID(id string) bool {
 	return true
 }
 
-func newID() string {
+// NewRequestID returns a random request id: 32 hex characters.
+func NewRequestID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)

@@ -11,6 +11,7 @@ the in-memory cache, or Kafka for NATS, does not change behaviour.
 | `scheduler.Scheduler` | `scheduler/schedulertest` | `schedulertest.RunScheduler(t, newScheduler, newLocker)` |
 | `idempotency.Store` | `idempotency/idempotencytest` | `idempotencytest.Run(t, newStore)` |
 | `outbox.Store` | `outbox/outboxtest` | `outboxtest.Run(t, newStoreAndTxManager)` |
+| HTTP server (net/http, Gin, Echo) | `httpx/httpxtest` | `httpxtest.Run(t, newHandler)` |
 
 ## Example
 
@@ -34,5 +35,10 @@ takes one to a few seconds.
 
 The `pubsubtest` suite publishes **before** it subscribes, on a new topic each time: subscribers must
 read a new topic from its start.
+
+`httpxtest` checks that an HTTP framework answers like plain `net/http` with [httpx](httpx.md):
+`errs` kinds → status and JSON body, panic → `500`, request id, access log, timeout, JSON decoding,
+flushing and unknown routes. The factory mounts the suite's routes with the framework's own handler
+type and wraps them in the middleware set.
 
 Your own adapters for these ports can run the suites too.
