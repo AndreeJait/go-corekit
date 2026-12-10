@@ -91,6 +91,7 @@ Each topic is a queue: messages published before anyone subscribes wait for a su
 message goes back to the queue after the redelivery delay (`memory.WithRedeliveryDelay`, default
 50 ms). A panicking handler counts as an error. Messages are lost on restart.
 
-Adapters: `pubsub/memory` (here) · `pubsub/kafka`, `pubsub/rabbitmq`,
-`pubsub/nats`, `pubsub/redisstream` (own modules). To publish from inside a database
+Adapters: `pubsub/memory` (here) · [`pubsub/kafka`](pubsub-kafka.md),
+[`pubsub/rabbitmq`](pubsub-rabbitmq.md), [`pubsub/nats`](pubsub-nats.md),
+[`pubsub/redisstream`](pubsub-redisstream.md) (own modules). To publish from inside a database
 transaction, see [outbox](outbox.md).

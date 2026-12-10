@@ -73,6 +73,11 @@ nav:
       - mongo: packages/mongo.md
       - cache/redis: packages/cache-redis.md
       - idempotency stores: packages/idempotency-stores.md
+      - pubsub/kafka: packages/pubsub-kafka.md
+      - pubsub/rabbitmq: packages/pubsub-rabbitmq.md
+      - pubsub/nats: packages/pubsub-nats.md
+      - pubsub/redisstream: packages/pubsub-redisstream.md
+      - outbox stores: packages/outbox-stores.md
   - Versioning and releases: versioning.md
   - Decisions (ADR):
       - adr/index.md

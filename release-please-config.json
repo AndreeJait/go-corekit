@@ -20,7 +20,13 @@
         "mongo",
         "cache/redis",
         "idempotency/postgres",
-        "idempotency/redis"
+        "idempotency/redis",
+        "pubsub/kafka",
+        "pubsub/rabbitmq",
+        "pubsub/nats",
+        "pubsub/redisstream",
+        "outbox/postgres",
+        "outbox/mysql"
       ]
     },
     "sql/postgres": {
@@ -50,6 +56,30 @@
     "idempotency/redis": {
       "release-type": "go",
       "component": "idempotency/redis"
+    },
+    "pubsub/kafka": {
+      "release-type": "go",
+      "component": "pubsub/kafka"
+    },
+    "pubsub/rabbitmq": {
+      "release-type": "go",
+      "component": "pubsub/rabbitmq"
+    },
+    "pubsub/nats": {
+      "release-type": "go",
+      "component": "pubsub/nats"
+    },
+    "pubsub/redisstream": {
+      "release-type": "go",
+      "component": "pubsub/redisstream"
+    },
+    "outbox/postgres": {
+      "release-type": "go",
+      "component": "outbox/postgres"
+    },
+    "outbox/mysql": {
+      "release-type": "go",
+      "component": "outbox/mysql"
     }
   }
 }

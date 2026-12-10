@@ -54,5 +54,5 @@ type Store interface {
 }
 ```
 
-Stores: `outbox/postgres` and `outbox/mysql` (own modules). Shared suite:
+Stores: [`outbox/postgres` and `outbox/mysql`](outbox-stores.md) (own modules). Shared suite:
 `outbox/outboxtest`.
