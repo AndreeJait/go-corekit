@@ -4,20 +4,25 @@ Status: **Planned** → **Preview** (released, API may change) → **Stable** (f
 
 ## Root module — `github.com/AndreeJait/go-corekit`
 
-Standard library only.
+Standard library only. Released together, from **v0.1.0**.
 
 | Package | What it gives you | Status |
 |---|---|---|
-| `app` | Run several components (HTTP, gRPC, consumers, cron) with graceful shutdown | Planned |
-| `logger` | `log/slog` setup and context fields | Planned |
-| `errs` | Typed application errors, mapped to HTTP and gRPC status | Planned |
-| `health` | Liveness and readiness checks | Planned |
-| `retry` | Retry with exponential backoff and jitter | Planned |
-| `cache` | Cache port + in-memory adapter | Planned |
-| `pubsub` | Publisher / Subscriber ports + in-memory adapter | Planned |
-| `sqldb` | Transaction manager port | Planned |
-| `scheduler` | Scheduled jobs port + distributed lock port | Planned |
-| `httpx` | HTTP server lifecycle and middleware on `net/http` | Planned |
+| [`app`](app.md) | Run several components (HTTP, gRPC, consumers, cron) with graceful shutdown | Preview |
+| [`config`](config.md) | Load environment variables into a struct | Preview |
+| [`logger`](logger.md) | `log/slog` setup and context fields | Preview |
+| [`errs`](errs.md) | Typed application errors, mapped to HTTP status | Preview |
+| [`health`](health.md) | Liveness and readiness checks | Preview |
+| [`httpx`](httpx.md) | HTTP server lifecycle, middleware, JSON and error helpers on `net/http` | Preview |
+| [`retry`](retry.md) | Retry with exponential backoff and jitter | Preview |
+| [`resilience`](resilience.md) | Circuit breaker | Preview |
+| [`cache`](cache.md) | Cache port + in-memory adapter | Preview |
+| [`pubsub`](pubsub.md) | Publisher / Subscriber ports + in-memory broker | Preview |
+| [`sqldb`](sqldb.md) | Transaction manager port + `database/sql` implementation | Preview |
+| [`scheduler`](scheduler.md) | Scheduled jobs and distributed lock ports + in-process scheduler | Preview |
+| [`idempotency`](idempotency.md) | Run once per key; store port + in-memory store | Preview |
+
+Each port has a shared test suite for adapters: see [Testing adapters](testing-adapters.md).
 
 ## Adapter modules
 
