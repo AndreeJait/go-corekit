@@ -1,3 +1,10 @@
 {
-  ".": "0.1.0"
+  ".": "0.1.0",
+  "sql/postgres": "0.0.0",
+  "sql/mysql": "0.0.0",
+  "sql/migrate": "0.0.0",
+  "mongo": "0.0.0",
+  "cache/redis": "0.0.0",
+  "idempotency/postgres": "0.0.0",
+  "idempotency/redis": "0.0.0"
 }
