@@ -24,6 +24,9 @@ func TestSuite(t *testing.T) {
 }
 ```
 
+Adapter modules start real servers with [testcontainers-go](https://golang.testcontainers.org/), so
+their tests need Docker. `go test -short ./...` skips them.
+
 The factory is called once per sub-test. Sub-tests run in parallel and use random keys, topics and
 job names, so they can share one server. Suites use real time (short TTLs of about 300 ms), so each
 takes one to a few seconds.

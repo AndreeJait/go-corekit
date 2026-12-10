@@ -49,4 +49,4 @@ type Store interface {
 
 `Claim` must be atomic: of many calls at once, exactly one wins.
 
-Adapters: `idempotency/memory` (here) · Postgres and Redis stores (planned, own modules).
+Adapters: `idempotency/memory` (here) · [Postgres and Redis stores](idempotency-stores.md) (own modules).

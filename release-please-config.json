@@ -11,8 +11,46 @@
       "include-component-in-tag": false,
       "exclude-paths": [
         "docs",
-        "lab"
+        "lab",
+        "mkdocs.yml",
+        "release-please-config.json",
+        ".release-please-manifest.json",
+        "sql/postgres",
+        "sql/mysql",
+        "sql/migrate",
+        "mongo",
+        "cache/redis",
+        "idempotency/postgres",
+        "idempotency/redis"
       ]
+    },
+    "sql/postgres": {
+      "release-type": "go",
+      "component": "sql/postgres"
+    },
+    "sql/mysql": {
+      "release-type": "go",
+      "component": "sql/mysql"
+    },
+    "sql/migrate": {
+      "release-type": "go",
+      "component": "sql/migrate"
+    },
+    "mongo": {
+      "release-type": "go",
+      "component": "mongo"
+    },
+    "cache/redis": {
+      "release-type": "go",
+      "component": "cache/redis"
+    },
+    "idempotency/postgres": {
+      "release-type": "go",
+      "component": "idempotency/postgres"
+    },
+    "idempotency/redis": {
+      "release-type": "go",
+      "component": "idempotency/redis"
     }
   }
 }

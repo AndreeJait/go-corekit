@@ -49,4 +49,4 @@ err := txm.WithinTx(ctx, func(ctx context.Context) error {
 level. Each `Manager` only sees its own transactions.
 
 Implementations: `sqldb.Manager` for `database/sql` (here; MySQL, or Postgres through pgx's stdlib
-driver) · `sql/postgres` for pgx pools (planned, own module).
+driver) · [`sql/postgres`](sql-postgres.md) for pgx pools · [`mongo`](mongo.md) on sessions (own modules).
