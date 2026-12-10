@@ -1,0 +1,58 @@
+site_name: go-corekit
+site_description: A growing, modular toolkit for building Go applications — clean interfaces with swappable implementations, plus everyday helpers. Import only what you need.
+site_url: https://andreejait.github.io/go-corekit/
+repo_url: https://github.com/AndreeJait/go-corekit
+repo_name: AndreeJait/go-corekit
+edit_uri: edit/master/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Concepts:
+      - Ports and adapters: concepts/ports-and-adapters.md
+      - Modules and imports: concepts/modules.md
+  - Packages: packages/index.md
+  - Versioning and releases: versioning.md
+  - Decisions (ADR):
+      - adr/index.md
+      - "0001 Multi-module layout": adr/0001-multi-module-layout.md
+      - "0002 release-please": adr/0002-release-please.md
+  - Contributing: contributing.md

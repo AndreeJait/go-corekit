@@ -1,0 +1,3 @@
+# Docs are built with Zensical, the successor of Material for MkDocs (EOL 2027-05-05).
+# It reads mkdocs.yml as is. Fallback: mkdocs-material==9.8.2 and "mkdocs build --strict".
+zensical==0.1.6
