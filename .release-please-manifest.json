@@ -12,5 +12,8 @@
   "pubsub/nats": "0.1.0",
   "pubsub/redisstream": "0.1.0",
   "outbox/postgres": "0.1.0",
-  "outbox/mysql": "0.1.0"
+  "outbox/mysql": "0.1.0",
+  "http/gin": "0.0.0",
+  "http/echo": "0.0.0",
+  "rpc/connect": "0.0.0"
 }
