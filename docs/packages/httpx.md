@@ -52,6 +52,14 @@ requests finish within the app's stop timeout. `srv.Serve(ctx, ln)` serves on an
 
 `Chain(h, A, B, C)` runs A first. The order above is the recommended one.
 
+`ValidRequestID(id)` and `NewRequestID()` are the rules `RequestID` uses; other transports (gRPC,
+message headers) use them to treat ids the same way.
+
+## Other frameworks
+
+Gin and Echo engines are `http.Handler`s, so the same middleware wraps them. Their modules pass the
+same tests as plain `net/http` (the [`httpxtest`](testing-adapters.md) suite).
+
 ## Errors
 
 `httpx.Handle(fn)` and `httpx.WriteError(w, r, err)` write:

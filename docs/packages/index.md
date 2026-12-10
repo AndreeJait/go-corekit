@@ -14,6 +14,7 @@ Standard library only. Released together, from **v0.1.0**.
 | [`errs`](errs.md) | Typed application errors, mapped to HTTP status | Preview |
 | [`health`](health.md) | Liveness and readiness checks | Preview |
 | [`httpx`](httpx.md) | HTTP server lifecycle, middleware, JSON and error helpers on `net/http` | Preview |
+| [`httpclient`](httpclient.md) | HTTP client with timeouts, safe retries and a circuit breaker per host | Preview |
 | [`retry`](retry.md) | Retry with exponential backoff and jitter | Preview |
 | [`resilience`](resilience.md) | Circuit breaker | Preview |
 | [`cache`](cache.md) | Cache port + in-memory adapter | Preview |

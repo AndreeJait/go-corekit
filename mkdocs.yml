@@ -57,6 +57,7 @@ nav:
       - errs: packages/errs.md
       - health: packages/health.md
       - httpx: packages/httpx.md
+      - httpclient: packages/httpclient.md
       - retry: packages/retry.md
       - resilience: packages/resilience.md
       - cache: packages/cache.md

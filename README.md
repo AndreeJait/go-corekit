@@ -34,7 +34,7 @@ The root module (standard library only) gives you:
 | `app` | run HTTP servers, consumers and jobs together; graceful shutdown |
 | `config`, `logger`, `errs` | env config, `slog` with context fields, typed errors → status codes |
 | `httpx`, `health` | `net/http` server, middleware, JSON helpers; liveness/readiness |
-| `retry`, `resilience` | backoff with jitter; circuit breaker |
+| `retry`, `resilience`, `httpclient` | backoff with jitter; circuit breaker; HTTP client with both |
 | `cache`, `pubsub`, `sqldb`, `scheduler`, `idempotency` | ports + in-memory adapters + shared test suites |
 
 Adapters are installed one by one, for example (planned):
