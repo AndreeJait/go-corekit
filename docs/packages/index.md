@@ -17,10 +17,11 @@ Standard library only. Released together, from **v0.1.0**.
 | [`retry`](retry.md) | Retry with exponential backoff and jitter | Preview |
 | [`resilience`](resilience.md) | Circuit breaker | Preview |
 | [`cache`](cache.md) | Cache port + in-memory adapter | Preview |
-| [`pubsub`](pubsub.md) | Publisher / Subscriber ports + in-memory broker | Preview |
+| [`pubsub`](pubsub.md) | Publisher / Subscriber ports, in-memory broker, middleware (retry, dead letter, idempotency) | Preview |
 | [`sqldb`](sqldb.md) | Transaction manager port + `database/sql` implementation | Preview |
 | [`scheduler`](scheduler.md) | Scheduled jobs and distributed lock ports + in-process scheduler | Preview |
 | [`idempotency`](idempotency.md) | Run once per key; store port + in-memory store | Preview |
+| [`outbox`](outbox.md) | Publish from inside a DB transaction: store port + relay | Preview |
 
 Each port has a shared test suite for adapters: see [Testing adapters](testing-adapters.md).
 

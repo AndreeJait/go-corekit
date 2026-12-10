@@ -55,7 +55,35 @@ a.Add("orders-consumer", app.ComponentFunc(func(ctx context.Context) error {
   group). The group name is adapter config.
 - `Subscribe` may call the handler from several goroutines.
 
-`pubsub.Middleware` and `pubsub.Chain` wrap handlers (logging, retry, dead letter: planned).
+- A **panic** in the handler counts as an error: the message is delivered again.
+
+## Middleware
+
+`pubsub/middleware` wraps handlers. It behaves the same on every adapter (the shared suite checks
+dead-lettering on each broker).
+
+```go
+import "github.com/AndreeJait/go-corekit/pubsub/middleware"
+
+h := pubsub.Chain(svc.OnOrderCreated,
+    middleware.Log(log),                        // logs the final outcome
+    middleware.DeadLetter(pub),                 // after retries: publish to "<topic>.dlq", then ack
+    middleware.Retry(retry.Policy{MaxAttempts: 5}),
+    middleware.Idempotent(store, 24*time.Hour), // skip messages already handled
+    middleware.Recover(),                       // a panic becomes an error, so it is retried
+)
+```
+
+| Middleware | Does |
+|---|---|
+| `Recover()` | turns a panic into an error wrapping `middleware.ErrPanic` |
+| `Log(l)` | logs failures at Error, successes at Debug, with topic, id, duration |
+| `Retry(policy)` | retries in process with backoff ([retry](retry.md)); `retry.Permanent` errors are not retried |
+| `DeadLetter(pub, opts...)` | publishes a failed message to `<topic>.dlq` (`WithDLQTopic` to rename) with headers `dlq-topic` and `dlq-error`, then acks it. If that publish fails, the message is redelivered. Not used during shutdown |
+| `Idempotent(store, ttl, opts...)` | runs the handler once per `<topic>:<id>` (`WithKey` to change) with [idempotency](idempotency.md); a duplicate that arrives while the first is running is redelivered later |
+
+Without `DeadLetter`, a message that always fails is redelivered forever, and on Kafka it blocks its
+partition.
 
 ## In-memory broker
 
@@ -63,5 +91,6 @@ Each topic is a queue: messages published before anyone subscribes wait for a su
 message goes back to the queue after the redelivery delay (`memory.WithRedeliveryDelay`, default
 50 ms). A panicking handler counts as an error. Messages are lost on restart.
 
-Adapters: `pubsub/memory` (here) · `pubsub/kafka`, `pubsub/rabbitmq`, `pubsub/nats`,
-`pubsub/redisstream` (planned, own modules).
+Adapters: `pubsub/memory` (here) · `pubsub/kafka`, `pubsub/rabbitmq`,
+`pubsub/nats`, `pubsub/redisstream` (own modules). To publish from inside a database
+transaction, see [outbox](outbox.md).

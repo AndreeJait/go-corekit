@@ -7,6 +7,10 @@
 //		})
 //	}
 //
+// Subscribers must treat a panic in the handler like an error (the message
+// is delivered again), and must allow several Subscribe calls at once on
+// different topics.
+//
 // Each sub-test uses its own random topic (letters, digits and "-") and
 // publishes before it subscribes, so subscribers must read a new topic from
 // its start. Adapters that need topics created in advance should create
@@ -20,10 +24,13 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/AndreeJait/go-corekit/pubsub"
+	"github.com/AndreeJait/go-corekit/pubsub/middleware"
+	"github.com/AndreeJait/go-corekit/retry"
 )
 
 // Timeout is how long the suite waits for a message.
@@ -40,6 +47,8 @@ func Run(t *testing.T, newPair func(t *testing.T) (pubsub.Publisher, pubsub.Subs
 		{"RejectsMissingTopic", missingTopic},
 		{"PublishesBatch", batch},
 		{"ErrorMeansRedelivery", redelivery},
+		{"PanicMeansRedelivery", panicRedelivery},
+		{"DeadLetterAfterRetries", deadLetter},
 		{"AckedIsNotRedelivered", ackedOnce},
 		{"TopicsAreSeparate", separateTopics},
 		{"SubscribeReturnsNilOnCancel", returnsOnCancel},
@@ -242,5 +251,52 @@ func returnsOnCancel(t *testing.T, _ pubsub.Publisher, sub pubsub.Subscriber, to
 		}
 	case <-time.After(Timeout):
 		t.Fatal("Subscribe did not return after cancel")
+	}
+}
+
+func panicRedelivery(t *testing.T, pub pubsub.Publisher, sub pubsub.Subscriber, topic string) {
+	publish(t, pub, pubsub.Message{ID: "p1", Topic: topic, Payload: []byte("x")})
+	var attempts atomic.Int32
+	c := newCollector()
+	subscribe(t, sub, topic, func(ctx context.Context, m pubsub.Message) error {
+		if attempts.Add(1) == 1 {
+			panic("handler bug")
+		}
+		return c.handle(ctx, m)
+	})
+	if got := c.wait(t, 1)[0]; got.ID != "p1" {
+		t.Fatalf("redelivered %+v", got)
+	}
+}
+
+// deadLetter checks the middleware chain on a real broker: a message that
+// always fails is retried in process, then published to "<topic>.dlq" and
+// acknowledged, so it is not delivered again.
+func deadLetter(t *testing.T, pub pubsub.Publisher, sub pubsub.Subscriber, topic string) {
+	publish(t, pub, pubsub.Message{ID: "d1", Topic: topic, Key: "k", Payload: []byte("bad")})
+	var attempts atomic.Int32
+	failing := func(context.Context, pubsub.Message) error {
+		attempts.Add(1)
+		return errors.New("cannot handle")
+	}
+	h := pubsub.Chain(failing,
+		middleware.DeadLetter(pub),
+		middleware.Retry(retry.Policy{MaxAttempts: 2, InitialDelay: 10 * time.Millisecond}),
+	)
+	dlq := newCollector()
+	subscribe(t, sub, topic+".dlq", dlq.handle)
+	subscribe(t, sub, topic, h)
+
+	got := dlq.wait(t, 1)[0]
+	if got.ID != "d1" || got.Key != "k" || string(got.Payload) != "bad" ||
+		got.Headers[middleware.HeaderDLQTopic] != topic || got.Headers[middleware.HeaderDLQError] == "" {
+		t.Fatalf("dead letter = %+v", got)
+	}
+	time.Sleep(time.Second)
+	if n := attempts.Load(); n != 2 {
+		t.Fatalf("handler ran %d times, want 2 (then dead-lettered and acked)", n)
+	}
+	if n := dlq.count(); n != 1 {
+		t.Fatalf("dead letter delivered %d times, want 1", n)
 	}
 }
