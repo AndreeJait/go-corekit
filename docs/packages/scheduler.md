@@ -1,0 +1,60 @@
+# scheduler
+
+The **port** for scheduled jobs and distributed locks, plus an in-process scheduler and lock.
+
+```go
+import (
+    "github.com/AndreeJait/go-corekit/scheduler"        // port, schedules
+    "github.com/AndreeJait/go-corekit/scheduler/memory" // in-process scheduler and lock
+)
+```
+
+## Example
+
+```go
+s := memory.NewScheduler(memory.WithLogger(log), memory.WithLocker(redisLocker))
+_ = s.Add(scheduler.Job{
+    Name:     "expire-carts",
+    Schedule: scheduler.Every(time.Minute),
+    Run:      svc.ExpireCarts,
+})
+_ = s.Add(scheduler.Job{
+    Name:     "daily-report",
+    Schedule: scheduler.MustCron("CRON_TZ=Asia/Jakarta 0 6 * * *"),
+    Run:      svc.SendDailyReport,
+})
+a.Add("scheduler", s) // it is an app component
+```
+
+## Schedules
+
+- `scheduler.Every(d)`: ticks aligned to multiples of `d` since the Unix epoch. `Every(time.Minute)`
+  runs at second 0 of every minute, on every instance.
+- `scheduler.Cron(expr)`: standard 5 fields (minute hour day-of-month month day-of-week), with `*`,
+  `a-b`, `a,b`, `*/n`, `a-b/n`. Sunday is 0 or 7. If both day fields are set, either may match (as in
+  cron). Prefix `CRON_TZ=<zone>` for a time zone; otherwise local time. Names (`MON`) and `@daily`
+  are not supported.
+
+## Behaviour (all schedulers)
+
+- A job never overlaps itself: a tick that comes while it is still running is skipped.
+- A job error or panic is logged; the job keeps its schedule.
+- When `ctx` is canceled, running jobs get a canceled context and `Run` waits for them, then returns `nil`.
+
+## Running on several instances
+
+Give every instance the same `Locker` (Redis, planned). Before each tick, the scheduler takes the lock
+`scheduler:<job>:<tick in unix ms>` until the next tick; only the instance that gets it runs the job.
+Because ticks are aligned, all instances agree on the key.
+
+```go
+type Locker interface {
+    Lock(ctx context.Context, key string, ttl time.Duration) (Lock, error) // ErrLocked if held
+}
+```
+
+A lock is never released by someone who no longer owns it: after it expires and another instance
+takes it, the old `Unlock` does nothing.
+
+Adapters: `scheduler/memory` (here; the lock is for tests) · `scheduler/gocron` and a Redis lock
+(planned, own modules).
