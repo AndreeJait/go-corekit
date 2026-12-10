@@ -49,10 +49,26 @@ nav:
   - Concepts:
       - Ports and adapters: concepts/ports-and-adapters.md
       - Modules and imports: concepts/modules.md
-  - Packages: packages/index.md
+  - Packages:
+      - packages/index.md
+      - app: packages/app.md
+      - config: packages/config.md
+      - logger: packages/logger.md
+      - errs: packages/errs.md
+      - health: packages/health.md
+      - httpx: packages/httpx.md
+      - retry: packages/retry.md
+      - resilience: packages/resilience.md
+      - cache: packages/cache.md
+      - pubsub: packages/pubsub.md
+      - sqldb: packages/sqldb.md
+      - scheduler: packages/scheduler.md
+      - idempotency: packages/idempotency.md
+      - Testing adapters: packages/testing-adapters.md
   - Versioning and releases: versioning.md
   - Decisions (ADR):
       - adr/index.md
       - "0001 Multi-module layout": adr/0001-multi-module-layout.md
       - "0002 release-please": adr/0002-release-please.md
+      - "0003 Own config loader and breaker": adr/0003-stdlib-config-and-breaker.md
   - Contributing: contributing.md

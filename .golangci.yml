@@ -18,6 +18,12 @@ linters:
     presets:
       - comments
       - std-error-handling
+    rules:
+      # Tests build requests with httptest.NewRequest and listen on port 0;
+      # passing a context there adds noise, not safety.
+      - path: _test\.go
+        linters:
+          - noctx
 
 formatters:
   enable:
