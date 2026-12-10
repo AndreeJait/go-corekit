@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/AndreeJait/go-corekit/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* httpclient package, httpxtest suite and request id helpers ([#12](https://github.com/AndreeJait/go-corekit/issues/12)) ([aeb023e](https://github.com/AndreeJait/go-corekit/commit/aeb023e4f49228b5896a37d381e81def08c7df5d))
+
 ## [0.2.0](https://github.com/AndreeJait/go-corekit/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
