@@ -7,7 +7,6 @@
   "packages": {
     ".": {
       "release-type": "go",
-      "component": "go-corekit",
       "include-component-in-tag": false,
       "exclude-paths": [
         "docs",
