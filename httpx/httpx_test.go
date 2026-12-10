@@ -227,6 +227,39 @@ func TestDecodeJSON(t *testing.T) {
 	}
 }
 
+// Code that checks for http.Flusher or http.Hijacker (Gin, SSE and
+// websocket libraries) must still find them behind the middleware.
+func TestMiddlewareKeepsFlusherAndHijacker(t *testing.T) {
+	quiet := slog.New(slog.DiscardHandler)
+	mws := []httpx.Middleware{httpx.AccessLog(quiet), httpx.Recover(quiet)}
+
+	flush := httpx.Chain(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "a")
+		w.(http.Flusher).Flush()
+	}), mws...)
+	rec := httptest.NewRecorder()
+	flush.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !rec.Flushed {
+		t.Fatal("http.Flusher did not reach the writer below")
+	}
+
+	hijacked := make(chan error, 1)
+	srv := httptest.NewServer(httpx.Chain(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = conn.Close()
+		}
+		hijacked <- err
+	}), mws...))
+	defer srv.Close()
+	if resp, err := http.Get(srv.URL); err == nil {
+		resp.Body.Close()
+	}
+	if err := <-hijacked; err != nil {
+		t.Fatalf("Hijack through the middleware: %v", err)
+	}
+}
+
 func TestWriteJSONMarshalError(t *testing.T) {
 	rec := httptest.NewRecorder()
 	httpx.WriteJSON(rec, http.StatusOK, map[string]any{"f": func() {}})
