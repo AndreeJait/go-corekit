@@ -43,7 +43,7 @@ a.Add("scheduler", s) // it is an app component
 
 ## Running on several instances
 
-Give every instance the same `Locker` (Redis, planned). Before each tick, the scheduler takes the lock
+Give every instance the same `Locker` ([Redis](scheduler-redis.md)). Before each tick, the scheduler takes the lock
 `scheduler:<job>:<tick in unix ms>` until the next tick; only the instance that gets it runs the job.
 Because ticks are aligned, all instances agree on the key.
 
@@ -56,5 +56,10 @@ type Locker interface {
 A lock is never released by someone who no longer owns it: after it expires and another instance
 takes it, the old `Unlock` does nothing.
 
-Adapters: `scheduler/memory` (here; the lock is for tests) · `scheduler/gocron` and a Redis lock
-(planned, own modules).
+Adapters: `scheduler/memory` (here: the scheduler, and a lock for tests) ·
+[`scheduler/redis`](scheduler-redis.md) (the lock for several instances, own module).
+
+There is no gocron adapter: gocron v2 locks by job name and unlocks right after the run, so with
+instances that start at different moments a job runs on every instance each tick (tested: 15 runs
+for 5 ticks on 3 instances). If you use gocron directly, do not rely on its `WithDistributedLocker`
+alone.

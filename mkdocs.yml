@@ -82,6 +82,7 @@ nav:
       - http/gin: packages/http-gin.md
       - http/echo: packages/http-echo.md
       - rpc/connect: packages/rpc-connect.md
+      - scheduler/redis: packages/scheduler-redis.md
   - Versioning and releases: versioning.md
   - Decisions (ADR):
       - adr/index.md
