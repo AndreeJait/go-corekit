@@ -1,0 +1,16 @@
+// Test service for the rpc/connect module: unary, server stream and bidi
+// stream, the same shapes as the H4 compatibility test.
+syntax = "proto3";
+
+package greet.v1;
+
+option go_package = "github.com/AndreeJait/go-corekit/rpc/connect/internal/testpb/greet/v1;greetv1";
+
+message GreetRequest { string name = 1; }
+message GreetResponse { string greeting = 1; }
+
+service GreetService {
+  rpc Greet(GreetRequest) returns (GreetResponse);
+  rpc Count(GreetRequest) returns (stream GreetResponse);
+  rpc Chat(stream GreetRequest) returns (stream GreetResponse);
+}
