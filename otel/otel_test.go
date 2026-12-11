@@ -1,0 +1,294 @@
+package otel_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/AndreeJait/go-corekit/httpx"
+	otelkit "github.com/AndreeJait/go-corekit/otel"
+	"github.com/AndreeJait/go-corekit/pubsub"
+	"github.com/AndreeJait/go-corekit/pubsub/memory"
+)
+
+// setup installs providers that record into memory. Tests in this package
+// share the global providers, so they do not run in parallel.
+func setup(t *testing.T) (*tracetest.InMemoryExporter, *sdkmetric.ManualReader) {
+	t.Helper()
+	spans := tracetest.NewInMemoryExporter()
+	reader := sdkmetric.NewManualReader()
+	tel, err := otelkit.Setup(context.Background(), otelkit.Config{ServiceName: "orders", SampleRatio: 1},
+		otelkit.WithSpanExporter(spans), otelkit.WithMetricReader(reader))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
+	return spans, reader
+}
+
+func byName(t *testing.T, spans tracetest.SpanStubs, name string) tracetest.SpanStub {
+	t.Helper()
+	for _, s := range spans {
+		if s.Name == name {
+			return s
+		}
+	}
+	var names []string
+	for _, s := range spans {
+		names = append(names, s.Name)
+	}
+	t.Fatalf("no span %q in %v", name, names)
+	return tracetest.SpanStub{}
+}
+
+func byKind(t *testing.T, spans tracetest.SpanStubs, kind trace.SpanKind) tracetest.SpanStub {
+	t.Helper()
+	for _, s := range spans {
+		if s.SpanKind == kind {
+			return s
+		}
+	}
+	t.Fatalf("no %v span", kind)
+	return tracetest.SpanStub{}
+}
+
+func TestSetupConfig(t *testing.T) {
+	ctx := context.Background()
+	if _, err := otelkit.Setup(ctx, otelkit.Config{}); err == nil {
+		t.Error("no ServiceName: want error")
+	}
+	if _, err := otelkit.Setup(ctx, otelkit.Config{ServiceName: "x", TracesExporter: "zipkin"}); err == nil {
+		t.Error("unknown traces exporter: want error")
+	}
+	if _, err := otelkit.Setup(ctx, otelkit.Config{ServiceName: "x", TracesExporter: "none", MetricsExporter: "jaeger"}); err == nil {
+		t.Error("unknown metrics exporter: want error")
+	}
+	for _, exp := range []string{otelkit.ExporterNone, otelkit.ExporterConsole, otelkit.ExporterOTLP} {
+		tel, err := otelkit.Setup(ctx, otelkit.Config{ServiceName: "x", TracesExporter: exp, MetricsExporter: exp,
+			Endpoint: "http://127.0.0.1:1"})
+		if err != nil {
+			t.Fatalf("%s: %v", exp, err)
+		}
+		sctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_ = tel.Shutdown(sctx) // otlp to a closed port fails to flush; it must not hang
+		cancel()
+	}
+}
+
+func TestResource(t *testing.T) {
+	spans := tracetest.NewInMemoryExporter()
+	tel, err := otelkit.Setup(context.Background(), otelkit.Config{
+		ServiceName: "orders", ServiceVersion: "1.2.3", Environment: "staging", SampleRatio: 1,
+	}, otelkit.WithSpanExporter(spans), otelkit.WithMetricReader(sdkmetric.NewManualReader()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tel.Shutdown(context.Background()) }()
+	_, span := tel.TracerProvider.Tracer("t").Start(context.Background(), "x")
+	span.End()
+	attrs := map[string]string{}
+	for _, kv := range spans.GetSpans()[0].Resource.Attributes() {
+		attrs[string(kv.Key)] = kv.Value.String()
+	}
+	for k, v := range map[string]string{"service.name": "orders", "service.version": "1.2.3", "deployment.environment.name": "staging"} {
+		if attrs[k] != v {
+			t.Errorf("resource %s = %q, want %q", k, attrs[k], v)
+		}
+	}
+}
+
+func TestSampleRatioZeroRecordsNothing(t *testing.T) {
+	spans := tracetest.NewInMemoryExporter()
+	tel, err := otelkit.Setup(context.Background(), otelkit.Config{ServiceName: "x", SampleRatio: 0},
+		otelkit.WithSpanExporter(spans), otelkit.WithMetricReader(sdkmetric.NewManualReader()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tel.Shutdown(context.Background()) }()
+	_, span := tel.TracerProvider.Tracer("t").Start(context.Background(), "x")
+	span.End()
+	if n := len(spans.GetSpans()); n != 0 {
+		t.Fatalf("%d spans recorded at ratio 0", n)
+	}
+}
+
+// Client transport → server middleware: one trace, the server span is a
+// child of the client span, and the request is measured.
+func TestHTTPClientToServer(t *testing.T) {
+	spans, reader := setup(t)
+	srv := httptest.NewServer(httpx.Chain(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	}), otelkit.HTTPMiddleware(), httpx.RequestID()))
+	defer srv.Close()
+
+	client := &http.Client{Transport: otelkit.HTTPTransport(nil)}
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, srv.URL+"/orders", nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	server, clientSpan := byKind(t, spans.GetSpans(), trace.SpanKindServer), byKind(t, spans.GetSpans(), trace.SpanKindClient)
+	if server.Name != "POST" {
+		t.Fatalf("server span name %q, want the method", server.Name)
+	}
+	if server.SpanContext.TraceID() != clientSpan.SpanContext.TraceID() || server.Parent.SpanID() != clientSpan.SpanContext.SpanID() {
+		t.Fatal("server span is not a child of the client span")
+	}
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	if !hasMetric(rm, "http.server.request.duration") {
+		t.Fatal("no http.server.request.duration metric")
+	}
+}
+
+func hasMetric(rm metricdata.ResourceMetrics, name string) bool {
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestHTTPContinuesCallerTrace(t *testing.T) {
+	spans, _ := setup(t)
+	h := otelkit.HTTPMiddleware()(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	s := byName(t, spans.GetSpans(), "GET")
+	if s.SpanContext.TraceID().String() != "4bf92f3577b34da6a3ce929d0e0e4736" || s.Parent.SpanID().String() != "00f067aa0ba902b7" {
+		t.Fatalf("trace %s parent %s", s.SpanContext.TraceID(), s.Parent.SpanID())
+	}
+}
+
+func TestLogHandler(t *testing.T) {
+	spans, _ := setup(t)
+	var buf bytes.Buffer
+	log := slog.New(otelkit.LogHandler(slog.NewJSONHandler(&buf, nil))).With("app", "orders").WithGroup("g")
+
+	log.InfoContext(context.Background(), "no span")
+	h := otelkit.HTTPMiddleware()(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		log.InfoContext(r.Context(), "in span")
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	var first, second map[string]any
+	_ = json.Unmarshal([]byte(lines[0]), &first)
+	_ = json.Unmarshal([]byte(lines[1]), &second)
+	if first["trace_id"] != nil {
+		t.Errorf("trace_id without a span: %v", first)
+	}
+	s := byName(t, spans.GetSpans(), "GET")
+	g, _ := second["g"].(map[string]any) // attrs added in Handle land in the open group
+	if g["trace_id"] != s.SpanContext.TraceID().String() || g["span_id"] != s.SpanContext.SpanID().String() {
+		t.Fatalf("log %v, span %s/%s", second, s.SpanContext.TraceID(), s.SpanContext.SpanID())
+	}
+}
+
+// HTTP request → publish → consume: one trace (T5.4, in memory; the Kafka
+// version is in otel/e2e).
+func TestHTTPToConsumerOneTrace(t *testing.T) {
+	spans, _ := setup(t)
+	broker := memory.New()
+	pub := otelkit.Publisher(broker)
+
+	h := otelkit.HTTPMiddleware()(httpx.Handle(func(_ http.ResponseWriter, r *http.Request) error {
+		return pub.Publish(r.Context(), pubsub.Message{Topic: "orders.created", ID: "m-1", Payload: []byte(`{}`),
+			Headers: map[string]string{"source": "api"}})
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/orders", nil))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	consumed := make(chan pubsub.Message, 1)
+	go func() {
+		_ = broker.Subscribe(ctx, "orders.created", pubsub.Chain(func(_ context.Context, m pubsub.Message) error {
+			consumed <- m
+			cancel()
+			return nil
+		}, otelkit.Consume()))
+	}()
+	var msg pubsub.Message
+	select {
+	case msg = <-consumed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("message not consumed")
+	}
+	if msg.Headers["source"] != "api" || msg.Headers["traceparent"] == "" {
+		t.Fatalf("headers = %v", msg.Headers)
+	}
+	time.Sleep(50 * time.Millisecond) // the consumer span ends after the handler returns
+
+	got := spans.GetSpans()
+	server, send, process := byName(t, got, "POST"), byName(t, got, "send orders.created"), byName(t, got, "process orders.created")
+	if send.SpanKind != trace.SpanKindProducer || process.SpanKind != trace.SpanKindConsumer {
+		t.Fatalf("kinds: send %v, process %v", send.SpanKind, process.SpanKind)
+	}
+	tid := server.SpanContext.TraceID()
+	if send.SpanContext.TraceID() != tid || process.SpanContext.TraceID() != tid {
+		t.Fatal("not one trace")
+	}
+	if send.Parent.SpanID() != server.SpanContext.SpanID() || process.Parent.SpanID() != send.SpanContext.SpanID() {
+		t.Fatal("wrong parent chain: want server → send → process")
+	}
+}
+
+func TestPublisherDoesNotModifyCallerHeaders(t *testing.T) {
+	setup(t)
+	h := map[string]string{"a": "1"}
+	if err := otelkit.Publisher(memory.New()).Publish(context.Background(), pubsub.Message{Topic: "t", Headers: h}); err != nil {
+		t.Fatal(err)
+	}
+	if len(h) != 1 {
+		t.Fatalf("caller headers changed: %v", h)
+	}
+}
+
+type failingPublisher struct{}
+
+func (failingPublisher) Publish(context.Context, ...pubsub.Message) error {
+	return errors.New("broker down")
+}
+
+func TestErrorsMarkSpans(t *testing.T) {
+	spans, _ := setup(t)
+	_ = otelkit.Publisher(failingPublisher{}).Publish(context.Background(), pubsub.Message{Topic: "t"})
+	h := otelkit.Consume()(func(context.Context, pubsub.Message) error { return errors.New("bad payload") })
+	_ = h(context.Background(), pubsub.Message{Topic: "t"})
+
+	for _, name := range []string{"send t", "process t"} {
+		if s := byName(t, spans.GetSpans(), name); s.Status.Code.String() != "Error" {
+			t.Errorf("%s status = %v, want Error", name, s.Status.Code)
+		}
+	}
+}
+
+var _ sdktrace.SpanExporter = (*tracetest.InMemoryExporter)(nil)
+
+func ExampleLogHandler() {
+	log := slog.New(otelkit.LogHandler(slog.NewTextHandler(io.Discard, nil)))
+	log.Info("records logged with a span in the context get trace_id and span_id")
+}
