@@ -94,6 +94,11 @@ client := ordersv1connect.NewOrderServiceClient(connectkit.NewHTTPClient(), cfg.
 gRPC protocol works with servers from `NewServer` or grpc-go. Connecting is limited (dial and TLS
 5 s); calls are not, so give them a deadline with the context or `ClientOptions(timeout)`.
 
+## Tracing
+
+Use [otelconnect](https://github.com/connectrpc/otelconnect-go) before `ServerOptions`, with
+`WithTrustRemote()` between your own services: see [otel](otel.md#connect).
+
 ## Tested
 
 The module's tests re-run the H4 compatibility checks: a grpc-go client calls unary, server stream
