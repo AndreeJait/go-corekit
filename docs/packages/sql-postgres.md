@@ -36,7 +36,7 @@ checks.Add("postgres", postgres.Check(pool))    // readiness check
 ```
 
 `postgres.WithTracer(t)` sets a pgx query tracer on every connection, for example
-[otelpgx](https://github.com/exaring/otelpgx) for a span per query:
+[otelpgx](https://github.com/exaring/otelpgx) for a span per query (see [otel](otel.md)):
 
 ```go
 pool, err := postgres.Open(ctx, cfg.Postgres, postgres.WithTracer(otelpgx.NewTracer()))

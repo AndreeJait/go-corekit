@@ -47,6 +47,6 @@ Each port has a shared test suite for adapters: see [Testing adapters](testing-a
 | [`http/echo`](http-echo.md) | `httpx` conventions (middleware, errors) | Echo v5 | Preview |
 | [`rpc/connect`](rpc-connect.md) | gRPC, gRPC-Web and Connect server + client, health, reflection | connect-go | Preview |
 | [`scheduler/redis`](scheduler-redis.md) | `scheduler.Locker` (once per tick across instances) | go-redis v9 | Preview |
-| `otel` | Traces and metrics setup | OpenTelemetry | Planned |
+| [`otel`](otel.md) | Traces and metrics setup; HTTP, pubsub and log tracing | OpenTelemetry | Preview |
 
 Names can still change before each package's first release.

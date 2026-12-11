@@ -30,7 +30,8 @@
         "http/gin",
         "http/echo",
         "rpc/connect",
-        "scheduler/redis"
+        "scheduler/redis",
+        "otel"
       ]
     },
     "sql/postgres": {
@@ -100,6 +101,10 @@
     "scheduler/redis": {
       "release-type": "go",
       "component": "scheduler/redis"
+    },
+    "otel": {
+      "release-type": "go",
+      "component": "otel"
     }
   }
 }
