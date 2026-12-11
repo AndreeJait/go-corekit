@@ -29,7 +29,8 @@
         "outbox/mysql",
         "http/gin",
         "http/echo",
-        "rpc/connect"
+        "rpc/connect",
+        "scheduler/redis"
       ]
     },
     "sql/postgres": {
@@ -95,6 +96,10 @@
     "rpc/connect": {
       "release-type": "go",
       "component": "rpc/connect"
+    },
+    "scheduler/redis": {
+      "release-type": "go",
+      "component": "scheduler/redis"
     }
   }
 }
