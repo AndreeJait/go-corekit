@@ -51,13 +51,25 @@ type Config struct {
 	ConnectTimeout time.Duration `env:"CONNECT_TIMEOUT" default:"5s"`
 }
 
+// OpenOption configures [Open].
+type OpenOption func(*pgxpool.Config)
+
+// WithTracer sets the pgx query tracer of every connection, for example
+// otelpgx.NewTracer() for OpenTelemetry spans on each query.
+func WithTracer(t pgx.QueryTracer) OpenOption {
+	return func(c *pgxpool.Config) { c.ConnConfig.Tracer = t }
+}
+
 // Open creates a pool from cfg and pings the server, so a wrong URL or a
 // database that is down fails here and not on the first request.
 // Zero values in cfg keep pgx's defaults. Close the pool on shutdown.
-func Open(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
+func Open(ctx context.Context, cfg Config, opts ...OpenOption) (*pgxpool.Pool, error) {
 	pc, err := pgxpool.ParseConfig(cfg.URL)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: parse url: %w", err)
+	}
+	for _, o := range opts {
+		o(pc)
 	}
 	if cfg.MaxConns > 0 {
 		pc.MaxConns = cfg.MaxConns

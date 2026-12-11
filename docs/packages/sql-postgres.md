@@ -35,6 +35,13 @@ txm := postgres.NewTxManager(pool)              // sqldb.TxManager for services
 checks.Add("postgres", postgres.Check(pool))    // readiness check
 ```
 
+`postgres.WithTracer(t)` sets a pgx query tracer on every connection, for example
+[otelpgx](https://github.com/exaring/otelpgx) for a span per query:
+
+```go
+pool, err := postgres.Open(ctx, cfg.Postgres, postgres.WithTracer(otelpgx.NewTracer()))
+```
+
 ## Using it with sqlc
 
 Generate with `sql_package: "pgx/v5"`. The generated `DBTX` interface is a subset of
