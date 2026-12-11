@@ -13,7 +13,7 @@
   "pubsub/redisstream": "0.1.0",
   "outbox/postgres": "0.1.0",
   "outbox/mysql": "0.1.0",
-  "http/gin": "0.1.0",
+  "http/gin": "0.1.1",
   "http/echo": "0.1.0",
-  "rpc/connect": "0.1.0"
+  "rpc/connect": "0.1.1"
 }
