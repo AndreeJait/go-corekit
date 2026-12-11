@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/AndreeJait/go-corekit/compare/sql/postgres/v0.1.0...sql/postgres/v0.2.0) (2026-12-11)
+
+
+### Features
+
+* **sql/postgres:** WithTracer option for pgx query tracers ([#19](https://github.com/AndreeJait/go-corekit/issues/19)) ([71eee71](https://github.com/AndreeJait/go-corekit/commit/71eee71bda47fc67c9899d7c00a5e347d6281c4b))
+
 ## 0.1.0 (2026-12-10)
 
 
