@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -259,6 +260,33 @@ func TestOpenAppliesConfig(t *testing.T) {
 	}
 	if err := postgres.Check(pool)(t.Context()); err != nil {
 		t.Fatalf("Check: %v", err)
+	}
+}
+
+// countTracer counts the queries it sees.
+type countTracer struct{ queries atomic.Int32 }
+
+func (c *countTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.queries.Add(1)
+	return ctx
+}
+
+func (*countTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestOpenWithTracer(t *testing.T) {
+	t.Parallel()
+	tr := &countTracer{}
+	pool, err := postgres.Open(t.Context(), postgres.Config{URL: url}, postgres.WithTracer(tr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var one int
+	if err := pool.QueryRow(t.Context(), "SELECT 1").Scan(&one); err != nil {
+		t.Fatal(err)
+	}
+	if tr.queries.Load() == 0 {
+		t.Fatal("tracer saw no query")
 	}
 }
 
