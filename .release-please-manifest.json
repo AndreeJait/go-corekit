@@ -1,6 +1,6 @@
 {
   ".": "0.3.0",
-  "sql/postgres": "0.1.0",
+  "sql/postgres": "0.2.0",
   "sql/mysql": "0.1.0",
   "sql/migrate": "0.1.0",
   "mongo": "0.1.0",
