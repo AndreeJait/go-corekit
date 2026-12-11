@@ -3,8 +3,8 @@
 // service are running.
 //
 // scheduler/memory implements both in this module (an in-process scheduler
-// and an in-process lock); scheduler/gocron and a Redis lock live in their
-// own modules. The shared suites are in scheduler/schedulertest.
+// and an in-process lock); the Redis lock for several instances is the
+// scheduler/redis module. The shared suites are in scheduler/schedulertest.
 package scheduler
 
 import (
