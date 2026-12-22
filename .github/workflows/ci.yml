@@ -71,3 +71,12 @@ jobs:
         with:
           go-version-input: stable
           work-dir: ${{ matrix.module }}
+
+  # No commit names Claude as author or co-author.
+  no-claude-coauthor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: scripts/no-claude-coauthor.sh

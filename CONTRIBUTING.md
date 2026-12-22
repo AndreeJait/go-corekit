@@ -36,6 +36,17 @@ We use [Conventional Commits](https://www.conventionalcommits.org/). PRs are squ
 
 Add a scope for the package or module you change, e.g. `feat(cache): ...`.
 
+Do not add a `Co-Authored-By: Claude` line (or any line that names Claude as author or
+co-author) to a commit or a PR. CI fails if a commit has one. Turn on the hook that catches it
+before you commit, once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+If a commit already has the line, remove it with `git commit --amend` or an interactive rebase
+before you push.
+
 ## Releases
 
 Releases are automated by [release-please](https://github.com/googleapis/release-please).
