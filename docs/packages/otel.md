@@ -96,6 +96,15 @@ pool, err := postgres.Open(ctx, cfg.Postgres, postgres.WithTracer(otelpgx.NewTra
 
 [otelpgx](https://github.com/exaring/otelpgx) gives a span per query, a child of the request's span.
 
+## When the collector is down
+
+- `Setup` does not connect to the collector, so the service starts even if it is unreachable.
+  It fails only on bad config: no `ServiceName`, or an unknown exporter name.
+- Spans are batched and metrics read on a timer, then sent in the background. Requests never wait
+  for the collector. If an export fails, the OpenTelemetry SDK retries it, then drops that batch
+  and reports the error through the global OpenTelemetry error handler (stderr by default).
+- `Shutdown` flushes what is buffered, within the deadline of its context.
+
 ## Tested
 
 Unit tests check setup, resource attributes, sampling, HTTP client → server, logs, and HTTP → publish
