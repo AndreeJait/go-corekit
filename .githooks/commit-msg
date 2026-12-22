@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Rejects a commit message with a Claude co-author line.
+# Turn it on once per clone: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/no-claude-coauthor.sh" --msg "$1"
