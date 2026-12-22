@@ -55,3 +55,17 @@ res, err := idempotency.Do(ctx, store, "pay:"+key, 24*time.Hour, charge)
 - `Claim` and `Release` are Lua scripts: atomic.
 - Keys expire through Redis TTLs (millisecond precision); nothing to clean up.
 - `WithPrefix` changes the key prefix.
+
+## When the store fails
+
+Both stores return errors wrapped with the operation and key; `idempotency.Do` handles them the
+same way for every store:
+
+| Store call fails | What `Do` does | Effect |
+|---|---|---|
+| `Claim` (store down) | returns the error; `fn` does **not** run | safe: the caller retries later |
+| `Complete` after `fn` succeeded | returns the error | `fn` **has run**, but its result was not saved. The key stays claimed until `ttl`, so calls in that window get `ErrInProgress` |
+| `Release` after `fn` failed | returns both errors joined | the key stays claimed until `ttl` |
+
+So keep `ttl` no longer than the window in which a retry may arrive. Redis: keys lost in a
+restart without persistence let an operation run again.

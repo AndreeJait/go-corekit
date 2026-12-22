@@ -37,11 +37,43 @@ The root module (standard library only) gives you:
 | `retry`, `resilience`, `httpclient` | backoff with jitter; circuit breaker; HTTP client with both |
 | `cache`, `pubsub`, `sqldb`, `scheduler`, `idempotency` | ports + in-memory adapters + shared test suites |
 
-Adapters are installed one by one, for example (planned):
+Adapters are separate modules. Install only the ones you use, for example:
 
 ```sh
 go get github.com/AndreeJait/go-corekit/pubsub/kafka
 ```
+
+18 adapter modules, all released:
+
+| Area | Modules |
+|---|---|
+| SQL and documents | `sql/postgres`, `sql/mysql`, `sql/migrate`, `mongo` |
+| Redis | `cache/redis`, `idempotency/redis`, `pubsub/redisstream`, `scheduler/redis` |
+| Messaging | `pubsub/kafka`, `pubsub/rabbitmq`, `pubsub/nats` |
+| Outbox and idempotency | `outbox/postgres`, `outbox/mysql`, `idempotency/postgres` |
+| HTTP and RPC | `http/gin`, `http/echo`, `rpc/connect` |
+| Observability | `otel` |
+
+Details for each: the [package map](https://andreejait.github.io/go-corekit/packages/).
+
+## Quick start
+
+A small HTTP service with health checks, typed errors, request logs and graceful shutdown, using
+only the root module: copy the example from
+[Getting started](https://andreejait.github.io/go-corekit/getting-started/#a-first-service), then
+
+```sh
+go mod init example.com/first && go get github.com/AndreeJait/go-corekit && go mod tidy
+go run .
+```
+
+In a second terminal:
+
+```sh
+curl localhost:8080/orders/7   # 404 {"error":{"code":"not_found","message":"order 7 not found",...}}
+```
+
+`Ctrl+C` stops it gracefully.
 
 ## Documentation
 
