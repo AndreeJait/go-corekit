@@ -75,5 +75,6 @@ DROP TABLE `outbox`;
 ## Pending messages
 
 Both stores have `Pending(ctx) (int64, error)`, the number of messages waiting to be relayed. The
-[otel](otel.md#outbox-relay) module's `OutboxStore` reports it as the `corekit.outbox.pending` gauge,
-read once per metrics export. It counts the whole table.
+[otel](otel.md#outbox-relay) module's `OutboxStore` reports it as the `corekit.outbox.pending` gauge.
+The relay calls it after rounds that moved messages and every 5 s otherwise, never during a metrics
+export. It counts the whole table.
