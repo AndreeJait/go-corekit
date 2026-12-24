@@ -60,6 +60,12 @@ engines the same way. Put it first so its span covers the other middleware. It c
 by the caller (`traceparent` header), names spans after the method, and records the standard HTTP
 server metrics (`http.server.request.duration`, …).
 
+It also stores the trace id with `logger.WithTraceID`, so errors carry it:
+`httpx.WriteError` adds `trace_id` to the body and an `X-Trace-ID` header, and the
+[rpc/connect](rpc-connect.md) `RequestID` interceptor adds `X-Trace-ID` to Connect and gRPC error
+metadata. Connect handlers mounted behind this middleware get it too. A log line written through
+`LogHandler` and a `logger.New` handler carries `trace_id` once.
+
 ## Pubsub
 
 ```go

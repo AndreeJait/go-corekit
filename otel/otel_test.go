@@ -13,13 +13,16 @@ import (
 	"testing"
 	"time"
 
+	otelapi "go.opentelemetry.io/otel"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/AndreeJait/go-corekit/errs"
 	"github.com/AndreeJait/go-corekit/httpx"
+	"github.com/AndreeJait/go-corekit/logger"
 	otelkit "github.com/AndreeJait/go-corekit/otel"
 	"github.com/AndreeJait/go-corekit/pubsub"
 	"github.com/AndreeJait/go-corekit/pubsub/memory"
@@ -291,4 +294,51 @@ var _ sdktrace.SpanExporter = (*tracetest.InMemoryExporter)(nil)
 func ExampleLogHandler() {
 	log := slog.New(otelkit.LogHandler(slog.NewTextHandler(io.Discard, nil)))
 	log.Info("records logged with a span in the context get trace_id and span_id")
+}
+
+// HTTPMiddleware stores the trace id for the root module: an error written
+// by httpx.WriteError carries it, and a log line through LogHandler and a
+// logger.New handler has it once (H17).
+func TestTraceIDInErrorsAndLogs(t *testing.T) {
+	spans, _ := setup(t)
+	var buf bytes.Buffer
+	base, err := logger.New(logger.Options{Writer: &buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(otelkit.LogHandler(base.Handler()))
+	h := httpx.Chain(httpx.Handle(func(_ http.ResponseWriter, r *http.Request) error {
+		log.InfoContext(r.Context(), "handling")
+		return errs.New(errs.NotFound, "order 7")
+	}), otelkit.HTTPMiddleware(), httpx.RequestID())
+
+	r := httptest.NewRequest(http.MethodGet, "/orders/7", nil)
+	r.Header.Set(httpx.RequestIDHeader, "my-id") // a client-sent request id does not hide the trace id
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	traceID := byName(t, spans.GetSpans(), "GET").SpanContext.TraceID().String()
+	var body httpx.ErrorBody
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Error.TraceID != traceID || w.Header().Get(httpx.TraceIDHeader) != traceID || body.Error.RequestID != "my-id" {
+		t.Fatalf("body %s, X-Trace-ID %q, want trace id %s and request id my-id", w.Body, w.Header().Get(httpx.TraceIDHeader), traceID)
+	}
+	if n := strings.Count(buf.String(), `"trace_id"`); n != 1 || !strings.Contains(buf.String(), traceID) {
+		t.Fatalf("trace_id written %d times: %s", n, buf.String())
+	}
+}
+
+// BenchmarkHTTPMiddleware records the cost of the middleware per request,
+// with a recording provider and no exporter.
+func BenchmarkHTTPMiddleware(b *testing.B) {
+	tp := sdktrace.NewTracerProvider()
+	otelapi.SetTracerProvider(tp)
+	h := otelkit.HTTPMiddleware()(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
 }
