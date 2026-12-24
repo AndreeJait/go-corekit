@@ -30,6 +30,11 @@ func Chain(h http.Handler, mws ...Middleware) http.Handler {
 // RequestIDHeader is the header read and written by [RequestID].
 const RequestIDHeader = "X-Request-ID"
 
+// TraceIDHeader is the response header that carries the trace id of a
+// failed request (see [WriteError]), so a client can report one id that
+// opens the trace.
+const TraceIDHeader = "X-Trace-ID"
+
 // RequestID takes the request id from the X-Request-ID header, or makes a
 // new one if it is missing or unsafe (see [ValidRequestID]). It stores the
 // id in the context (see [logger.RequestID], so log records include it) and
