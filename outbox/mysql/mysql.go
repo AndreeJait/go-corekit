@@ -87,6 +87,17 @@ func (s *Store) CreateTable(ctx context.Context) error {
 	return nil
 }
 
+// Pending returns how many messages wait to be relayed. The otel module's
+// OutboxStore reports it as the corekit.outbox.pending gauge. It counts the
+// whole table, so call it every few seconds at most, not per request.
+func (s *Store) Pending(ctx context.Context) (int64, error) {
+	var n int64
+	if err := s.txm.DB(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM `+s.ident).Scan(&n); err != nil {
+		return 0, fmt.Errorf("outbox mysql: pending: %w", err)
+	}
+	return n, nil
+}
+
 // Add implements [outbox.Store]. All messages go in with one statement.
 func (s *Store) Add(ctx context.Context, msgs ...pubsub.Message) error {
 	if len(msgs) == 0 {

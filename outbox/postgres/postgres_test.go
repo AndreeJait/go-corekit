@@ -115,3 +115,30 @@ func Example() {
 	fmt.Println(err)
 	// main.go: a.Add("outbox-relay", outbox.NewRelay(store, kafkaPublisher))
 }
+
+func TestPending(t *testing.T) {
+	s, _ := newStore(t)
+	count := func() int64 {
+		t.Helper()
+		n, err := s.Pending(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := count(); n != 0 {
+		t.Fatalf("Pending = %d on an empty table", n)
+	}
+	if err := s.Add(t.Context(), pubsub.Message{ID: "1", Topic: "a"}, pubsub.Message{ID: "2", Topic: "b"}, pubsub.Message{ID: "3", Topic: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(); n != 3 {
+		t.Fatalf("Pending = %d, want 3", n)
+	}
+	if _, err := s.Relay(t.Context(), 2, func(context.Context, []pubsub.Message) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(); n != 1 {
+		t.Fatalf("Pending = %d after relaying 2, want 1", n)
+	}
+}
