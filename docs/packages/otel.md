@@ -46,6 +46,10 @@ so otelhttp, otelconnect and otelpgx report through it. Call it first in `main`.
 `OTEL_RESOURCE_ATTRIBUTES` and the other standard `OTEL_EXPORTER_OTLP_*` variables also work. Use
 `console` locally to see spans on stdout, `none` to turn an export off.
 
+Each process gets its own `service.instance.id` (a random UUID), so replicas of one service report
+separate metric series instead of overwriting each other. To use a stable name, such as the pod name,
+set it in `OTEL_RESOURCE_ATTRIBUTES=service.instance.id=...`.
+
 !!! warning "Jaeger takes traces only"
     Jaeger accepts OTLP traces but answers `404` to `/v1/metrics`. If `Endpoint` points straight at
     Jaeger, set `OTEL_METRICS_EXPORTER=none`; otherwise every metrics export fails and `Shutdown`

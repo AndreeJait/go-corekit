@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	otelapi "go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
@@ -155,6 +156,10 @@ func Setup(ctx context.Context, cfg Config, opts ...Option) (*Telemetry, error) 
 
 func newResource(cfg Config) (*resource.Resource, error) {
 	attrs := []resource.Option{
+		// One id per process, so replicas of a service report separate
+		// series. Later options win: OTEL_RESOURCE_ATTRIBUTES can set it
+		// (for example to the pod name).
+		resource.WithAttributes(semconv.ServiceInstanceID(uuid.NewString())),
 		resource.WithFromEnv(), // OTEL_RESOURCE_ATTRIBUTES
 		resource.WithTelemetrySDK(),
 		resource.WithHost(),
