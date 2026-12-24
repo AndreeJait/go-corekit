@@ -17,10 +17,11 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"time"
 
-	driver "github.com/go-sql-driver/mysql"
+	mysqldrv "github.com/go-sql-driver/mysql"
 
 	"github.com/AndreeJait/go-corekit/health"
 )
@@ -48,14 +49,38 @@ type Config struct {
 	ConnectTimeout time.Duration `env:"CONNECT_TIMEOUT" default:"5s"`
 }
 
+// OpenOption configures [Open].
+type OpenOption func(*openOptions)
+
+type openOptions struct {
+	openDB func(driver.Connector) *sql.DB
+}
+
+// WithOpenDB builds the pool with openDB instead of [sql.OpenDB], for
+// example to trace every query with otelsql:
+//
+//	tp := otelkit.ChildSpansOnly(otel.GetTracerProvider())
+//	db, err := mysql.Open(ctx, cfg.MySQL, mysql.WithOpenDB(func(c driver.Connector) *sql.DB {
+//		return otelsql.OpenDB(c, otelsql.WithTracerProvider(tp), otelsql.WithAttributes(semconv.DBSystemNameMySQL))
+//	}))
+//
+// The pool settings from cfg are applied to the pool it returns.
+func WithOpenDB(openDB func(driver.Connector) *sql.DB) OpenOption {
+	return func(o *openOptions) { o.openDB = openDB }
+}
+
 // Open parses cfg.DSN, opens a pool and pings the server, so a wrong DSN or
 // a database that is down fails here and not on the first request.
 //
 // Open always sets parseTime=true, so DATETIME and TIMESTAMP columns scan
 // into time.Time (what sqlc generates). Zero values in cfg keep the
 // database/sql defaults. Close the pool on shutdown.
-func Open(ctx context.Context, cfg Config) (*sql.DB, error) {
-	dc, err := driver.ParseDSN(cfg.DSN)
+func Open(ctx context.Context, cfg Config, opts ...OpenOption) (*sql.DB, error) {
+	o := openOptions{openDB: sql.OpenDB}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	dc, err := mysqldrv.ParseDSN(cfg.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("mysql: parse dsn: %w", err)
 	}
@@ -63,11 +88,11 @@ func Open(ctx context.Context, cfg Config) (*sql.DB, error) {
 	if cfg.ConnectTimeout > 0 {
 		dc.Timeout = cfg.ConnectTimeout
 	}
-	conn, err := driver.NewConnector(dc)
+	conn, err := mysqldrv.NewConnector(dc)
 	if err != nil {
 		return nil, fmt.Errorf("mysql: connector: %w", err)
 	}
-	db := sql.OpenDB(conn)
+	db := o.openDB(conn)
 	if cfg.MaxOpenConns > 0 {
 		db.SetMaxOpenConns(cfg.MaxOpenConns)
 	}

@@ -47,3 +47,18 @@ func (r *OrderRepo) Create(ctx context.Context, o order.Order) error {
 
 Transactions behave as in [`sqldb`](sqldb.md#behaviour). Tables must use InnoDB (the default) to
 roll back. `Open` fails with `mysql: parse dsn` or `mysql: ping`; nothing is left open.
+
+## Tracing
+
+`Open` takes options. `WithOpenDB` builds the pool with your function instead of `sql.OpenDB`, for
+example with [otelsql](https://github.com/XSAM/otelsql) for a span per query:
+
+```go
+tp := otelkit.ChildSpansOnly(otel.GetTracerProvider()) // spans only inside a request, message or job
+db, err := mysql.Open(ctx, cfg.MySQL, mysql.WithOpenDB(func(c driver.Connector) *sql.DB {
+    return otelsql.OpenDB(c, otelsql.WithTracerProvider(tp),
+        otelsql.WithSpanOptions(otelsql.SpanOptions{OmitConnResetSession: true}))
+}))
+```
+
+The pool settings from `Config` still apply. See [otel](otel.md#databases-and-redis).

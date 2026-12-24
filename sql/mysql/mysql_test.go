@@ -3,6 +3,7 @@ package mysql_test
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/testcontainers/testcontainers-go"
 	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
+	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/AndreeJait/go-corekit/sql/mysql"
 	"github.com/AndreeJait/go-corekit/sqldb"
@@ -35,7 +37,11 @@ func TestMain(m *testing.M) {
 	var c *tcmysql.MySQLContainer
 	var err error
 	for attempt := 1; attempt <= 2; attempt++ {
-		c, err = tcmysql.Run(ctx, "mysql:8.4")
+		c, err = tcmysql.Run(ctx, "mysql:8.4",
+			// The default 60 s is too short for a first boot on a busy host; both
+			// the outer deadline and the log wait need raising (as in outbox/mysql).
+			testcontainers.WithWaitStrategyAndDeadline(3*time.Minute,
+				wait.ForLog("port: 3306  MySQL Community Server").WithStartupTimeout(3*time.Minute)))
 		if err == nil {
 			break
 		}
@@ -188,6 +194,25 @@ func TestOpenAppliesConfig(t *testing.T) {
 	}
 	if err := mysql.Check(db)(t.Context()); err != nil {
 		t.Fatalf("Check: %v", err)
+	}
+}
+
+func TestOpenWithOpenDB(t *testing.T) {
+	t.Parallel()
+	var called bool
+	db, err := mysql.Open(t.Context(), mysql.Config{DSN: dsn, MaxOpenConns: 4}, mysql.WithOpenDB(func(c driver.Connector) *sql.DB {
+		called = true
+		return sql.OpenDB(c)
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if !called {
+		t.Fatal("Open did not use the openDB func")
+	}
+	if n := db.Stats().MaxOpenConnections; n != 4 {
+		t.Fatalf("MaxOpenConnections = %d, want 4: pool settings not applied", n)
 	}
 }
 
