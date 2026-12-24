@@ -352,3 +352,36 @@ func Example() {
 	// 201 map[id:o-1 item:tea]
 	// 400 map[error:map[code:invalid message:item is required]]
 }
+
+func TestWriteErrorTraceID(t *testing.T) {
+	for _, tc := range []struct {
+		name, traceID string
+	}{{"traced", "4bf92f3577b34da6a3ce929d0e0e4736"}, {"no tracing", ""}} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := httpx.Chain(httpx.Handle(func(http.ResponseWriter, *http.Request) error {
+				return errs.New(errs.NotFound, "order 7")
+			}), httpx.RequestID())
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tc.traceID != "" {
+				r = r.WithContext(logger.WithTraceID(r.Context(), tc.traceID))
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+
+			var body map[string]map[string]any
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			got, has := body["error"]["trace_id"]
+			if tc.traceID == "" {
+				if has || w.Header().Get(httpx.TraceIDHeader) != "" {
+					t.Fatalf("no tracing, but body %s, header %q", w.Body, w.Header().Get(httpx.TraceIDHeader))
+				}
+				return
+			}
+			if got != tc.traceID || w.Header().Get(httpx.TraceIDHeader) != tc.traceID || body["error"]["request_id"] == "" {
+				t.Fatalf("body %s, header %q", w.Body, w.Header().Get(httpx.TraceIDHeader))
+			}
+		})
+	}
+}

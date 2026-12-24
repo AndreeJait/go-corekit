@@ -91,3 +91,31 @@ func Example() {
 	// Output:
 	// level=INFO msg="order created" order_id=7 request_id=req-42
 }
+
+// A tracing handler around the logger's handler may add trace_id itself
+// (as the otel module's LogHandler does): the field is written once.
+func TestTraceIDNotDuplicated(t *testing.T) {
+	var buf bytes.Buffer
+	log, err := logger.New(logger.Options{Writer: &buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer := slog.New(addTraceID{log.Handler()})
+	ctx := logger.WithTraceID(context.Background(), "trace-1")
+	outer.InfoContext(ctx, "hello")
+	if n := strings.Count(buf.String(), `"trace_id"`); n != 1 {
+		t.Fatalf("trace_id written %d times: %s", n, buf.String())
+	}
+	buf.Reset()
+	log.InfoContext(ctx, "plain") // no outer handler: the logger adds it
+	if !strings.Contains(buf.String(), `"trace_id":"trace-1"`) {
+		t.Fatalf("trace_id missing: %s", buf.String())
+	}
+}
+
+type addTraceID struct{ slog.Handler }
+
+func (h addTraceID) Handle(ctx context.Context, r slog.Record) error {
+	r.AddAttrs(slog.String("trace_id", "trace-1"))
+	return h.Handler.Handle(ctx, r)
+}

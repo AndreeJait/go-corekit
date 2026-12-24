@@ -112,7 +112,8 @@ func TraceID(ctx context.Context) string {
 }
 
 // NewContextHandler wraps h so that each record gets the request id, trace id
-// and attrs stored in its context.
+// and attrs stored in its context. The trace id is skipped if the record
+// already has a trace_id (added by a tracing handler around this one).
 func NewContextHandler(h slog.Handler) slog.Handler {
 	return contextHandler{h}
 }
@@ -123,13 +124,24 @@ func (h contextHandler) Handle(ctx context.Context, r slog.Record) error {
 	if id := RequestID(ctx); id != "" {
 		r.AddAttrs(slog.String(RequestIDKey, id))
 	}
-	if id := TraceID(ctx); id != "" {
+	if id := TraceID(ctx); id != "" && !hasAttr(r, TraceIDKey) {
 		r.AddAttrs(slog.String(TraceIDKey, id))
 	}
 	if attrs, ok := ctx.Value(attrsKey).([]slog.Attr); ok {
 		r.AddAttrs(attrs...)
 	}
 	return h.Handler.Handle(ctx, r)
+}
+
+// hasAttr reports whether r already has a top-level attr named key, for
+// example a trace_id added by a tracing handler that wraps this one.
+func hasAttr(r slog.Record, key string) bool {
+	found := false
+	r.Attrs(func(a slog.Attr) bool {
+		found = a.Key == key
+		return !found
+	})
+	return found
 }
 
 func (h contextHandler) WithAttrs(attrs []slog.Attr) slog.Handler {

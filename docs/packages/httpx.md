@@ -65,8 +65,13 @@ same tests as plain `net/http` (the [`httpxtest`](testing-adapters.md) suite).
 `httpx.Handle(fn)` and `httpx.WriteError(w, r, err)` write:
 
 ```json
-{"error":{"code":"not_found","message":"order 7 not found","request_id":"..."}}
+{"error":{"code":"not_found","message":"order 7 not found","request_id":"...","trace_id":"..."}}
 ```
+
+`trace_id` is the trace of the request, also sent in the `X-Trace-ID` header. It is there when
+tracing middleware stored it with `logger.WithTraceID`, as the [otel](otel.md) module's
+`HTTPMiddleware` does, and left out otherwise. A client reports this one id, and it opens the trace
+(in Jaeger: `http://localhost:16686/trace/<trace_id>`).
 
 The status comes from `errs.KindOf(err)`. Internal errors get the message `internal error`, and their
 full text is logged at error level with `slog.Default()`.
