@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/AndreeJait/go-corekit/compare/rpc/connect/v0.1.1...rpc/connect/v0.1.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **rpc/connect:** one request id behind httpx.RequestID, trace id in errors ([b4887fd](https://github.com/AndreeJait/go-corekit/commit/b4887fd8208b3ee77811f8567e86b23bb059c08f))
+
 ## [0.1.1](https://github.com/AndreeJait/go-corekit/compare/rpc/connect/v0.1.0...rpc/connect/v0.1.1) (2026-12-11)
 
 
