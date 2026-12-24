@@ -63,3 +63,9 @@ There is no gocron adapter: gocron v2 locks by job name and unlocks right after 
 instances that start at different moments a job runs on every instance each tick (tested: 15 runs
 for 5 ticks on 3 instances). If you use gocron directly, do not rely on its `WithDistributedLocker`
 alone.
+
+## Tracing and metrics
+
+Wrap jobs with `otelkit.Job` and the locker with `otelkit.Locker` from the [otel](otel.md#scheduler-jobs)
+module: each run gets a span, and `corekit.job.duration` counts runs by job and outcome (`ok`,
+`error`, `skipped`).
