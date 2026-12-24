@@ -396,3 +396,29 @@ func TestHTTPRouteInSpanAndMetric(t *testing.T) {
 		})
 	}
 }
+
+func instanceID(t *testing.T) string {
+	t.Helper()
+	spans := tracetest.NewInMemoryExporter()
+	tel, err := otelkit.Setup(context.Background(), otelkit.Config{ServiceName: "orders", SampleRatio: 1},
+		otelkit.WithSpanExporter(spans), otelkit.WithMetricReader(sdkmetric.NewManualReader()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tel.Shutdown(context.Background()) }()
+	_, span := tel.TracerProvider.Tracer("t").Start(context.Background(), "x")
+	span.End()
+	v, _ := spans.GetSpans()[0].Resource.Set().Value("service.instance.id")
+	return v.AsString()
+}
+
+func TestServiceInstanceID(t *testing.T) {
+	a, b := instanceID(t), instanceID(t)
+	if a == "" || a == b {
+		t.Fatalf("service.instance.id = %q and %q, want two different ids", a, b)
+	}
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "service.instance.id=orders-7d9f-x2")
+	if got := instanceID(t); got != "orders-7d9f-x2" {
+		t.Fatalf("service.instance.id = %q, want the one from OTEL_RESOURCE_ATTRIBUTES", got)
+	}
+}
