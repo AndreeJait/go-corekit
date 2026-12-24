@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -142,7 +143,12 @@ func start(t *testing.T) server {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- connectkit.NewServer("", mux).Serve(ctx, ln) }()
+	// Stands in for tracing middleware (otel.HTTPMiddleware), which stores
+	// the trace id for the root module.
+	traced := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.ServeHTTP(w, r.WithContext(logger.WithTraceID(r.Context(), "trace-1")))
+	})
+	go func() { done <- connectkit.NewServer("", traced).Serve(ctx, ln) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -411,8 +417,9 @@ func TestConnectRoundTrip(t *testing.T) {
 
 	_, err = c.Greet(ctx, connectrpc.NewRequest(&greetv1.GreetRequest{}))
 	var ce *connectrpc.Error
-	if errs.KindOf(err) != errs.NotFound || !errors.As(err, &ce) || ce.Meta().Get(httpx.RequestIDHeader) != "r-1" {
-		t.Fatalf("not found: %v (kind %v)", err, errs.KindOf(err))
+	if errs.KindOf(err) != errs.NotFound || !errors.As(err, &ce) || ce.Meta().Get(httpx.RequestIDHeader) != "r-1" ||
+		ce.Meta().Get(httpx.TraceIDHeader) != "trace-1" {
+		t.Fatalf("not found: %v (kind %v, meta %v)", err, errs.KindOf(err), ce.Meta())
 	}
 
 	_, err = c.Greet(ctx, connectrpc.NewRequest(&greetv1.GreetRequest{Name: "secret"}))
@@ -443,6 +450,9 @@ func TestConnectRoundTrip(t *testing.T) {
 	}
 	if errs.KindOf(stream.Err()) != errs.Invalid || errs.Message(stream.Err()) != "name is required" {
 		t.Fatalf("stream error: %v", stream.Err())
+	}
+	if !errors.As(stream.Err(), &ce) || ce.Meta().Get(httpx.TraceIDHeader) != "trace-1" {
+		t.Fatalf("stream error lacks the trace id: %v", stream.Err())
 	}
 }
 
@@ -539,4 +549,47 @@ func Example() {
 	// Output:
 	// hi andre <nil>
 	// not_found no name
+}
+
+// Over the Connect protocol (not gRPC) the trace id comes back as an error
+// header, and success responses do not carry it.
+func TestTraceIDInConnectErrors(t *testing.T) {
+	srv := start(t)
+	c := greetv1connect.NewGreetServiceClient(httpClient(t), "http://"+srv.addr)
+	res, err := c.Greet(t.Context(), connectrpc.NewRequest(&greetv1.GreetRequest{Name: "andre"}))
+	if err != nil || res.Header().Get(httpx.TraceIDHeader) != "" {
+		t.Fatalf("success: %v, X-Trace-ID %q", err, res.Header().Get(httpx.TraceIDHeader))
+	}
+	_, err = c.Greet(t.Context(), connectrpc.NewRequest(&greetv1.GreetRequest{}))
+	var ce *connectrpc.Error
+	if !errors.As(err, &ce) || ce.Code() != connectrpc.CodeNotFound || ce.Meta().Get(httpx.TraceIDHeader) != "trace-1" {
+		t.Fatalf("got %v, meta %v; want not_found with X-Trace-ID trace-1", err, ce.Meta())
+	}
+}
+
+// Behind httpx.RequestID the handler uses the middleware's id, and the
+// response carries one X-Request-ID, not two.
+func TestRequestIDBehindHTTPMiddleware(t *testing.T) {
+	buf := &syncBuffer{}
+	log, err := logger.New(logger.Options{Writer: buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &greeter{}
+	mux := http.NewServeMux()
+	mux.Handle(greetv1connect.NewGreetServiceHandler(svc, connectkit.ServerOptions(log, time.Second)))
+	ts := httptest.NewServer(httpx.Chain(mux, httpx.RequestID()))
+	t.Cleanup(ts.Close)
+
+	for _, body := range []string{`{"name":"andre"}`, `{}`} { // success, not_found
+		res, err := http.Post(ts.URL+"/"+greetv1connect.GreetServiceName+"/Greet", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		ids := res.Header.Values(httpx.RequestIDHeader)
+		if len(ids) != 1 || ids[0] != svc.last() {
+			t.Errorf("%s: status %d, X-Request-ID %v, handler saw %q; want one id, the handler's", body, res.StatusCode, ids, svc.last())
+		}
+	}
 }

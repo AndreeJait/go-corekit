@@ -72,8 +72,13 @@ func (i interceptor) WrapStreamingHandler(next connectrpc.StreamingHandlerFunc) 
 //
 // In handlers it takes the id from the request, or makes a new one if it
 // is missing or unsafe, puts it in the context (log records include it)
-// and sends it back in the response header (or the error metadata). In
-// clients it sends the id of the context, if the request has none.
+// and sends it back in the response header (or the error metadata). If
+// [httpx.RequestID] runs in front of the handler, its id is used and sent
+// once, by the middleware. Errors
+// also get the context's trace id ([logger.TraceID], stored by tracing
+// middleware) in the X-Trace-ID metadata, so a client can report one id
+// that opens the trace. In clients it sends the id of the context, if the
+// request has none.
 func RequestID() connectrpc.Interceptor {
 	return interceptor{
 		unary: func(next connectrpc.UnaryFunc) connectrpc.UnaryFunc {
@@ -82,14 +87,19 @@ func RequestID() connectrpc.Interceptor {
 					setOutgoingID(ctx, req.Header())
 					return next(ctx, req)
 				}
-				id := incomingID(req.Header())
+				id, outer := incomingID(ctx, req.Header())
 				resp, err := next(logger.WithRequestID(ctx, id), req)
-				if resp != nil {
+				if resp != nil && !outer {
 					resp.Header().Set(httpx.RequestIDHeader, id)
 				}
 				var ce *connectrpc.Error
 				if errors.As(err, &ce) {
-					ce.Meta().Set(httpx.RequestIDHeader, id)
+					if !outer {
+						ce.Meta().Set(httpx.RequestIDHeader, id)
+					}
+					if tid := logger.TraceID(ctx); tid != "" {
+						ce.Meta().Set(httpx.TraceIDHeader, tid)
+					}
 				}
 				return resp, err
 			}
@@ -103,19 +113,33 @@ func RequestID() connectrpc.Interceptor {
 		},
 		streamingServer: func(next connectrpc.StreamingHandlerFunc) connectrpc.StreamingHandlerFunc {
 			return func(ctx context.Context, conn connectrpc.StreamingHandlerConn) error {
-				id := incomingID(conn.RequestHeader())
-				conn.ResponseHeader().Set(httpx.RequestIDHeader, id)
-				return next(logger.WithRequestID(ctx, id), conn)
+				id, outer := incomingID(ctx, conn.RequestHeader())
+				if !outer {
+					conn.ResponseHeader().Set(httpx.RequestIDHeader, id)
+				}
+				err := next(logger.WithRequestID(ctx, id), conn)
+				var ce *connectrpc.Error
+				if tid := logger.TraceID(ctx); tid != "" && errors.As(err, &ce) {
+					ce.Meta().Set(httpx.TraceIDHeader, tid)
+				}
+				return err
 			}
 		},
 	}
 }
 
-func incomingID(h http.Header) string {
-	if id := h.Get(httpx.RequestIDHeader); httpx.ValidRequestID(id) {
-		return id
+// incomingID returns the request id for a handler. If HTTP middleware
+// ([httpx.RequestID]) already chose one, it is in ctx and on the response,
+// so outer is true and the interceptor must not send a second one.
+// Otherwise it is the client's header or a new id.
+func incomingID(ctx context.Context, h http.Header) (id string, outer bool) {
+	if id := logger.RequestID(ctx); id != "" {
+		return id, true
 	}
-	return httpx.NewRequestID()
+	if id := h.Get(httpx.RequestIDHeader); httpx.ValidRequestID(id) {
+		return id, false
+	}
+	return httpx.NewRequestID(), false
 }
 
 func setOutgoingID(ctx context.Context, h http.Header) {
