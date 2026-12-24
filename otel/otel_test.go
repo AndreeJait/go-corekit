@@ -342,3 +342,57 @@ func BenchmarkHTTPMiddleware(b *testing.B) {
 		h.ServeHTTP(httptest.NewRecorder(), r)
 	}
 }
+
+// metricRoute returns the http.route attribute of the first
+// http.server.request.duration point, and whether it was set.
+func metricRoute(t *testing.T, reader *sdkmetric.ManualReader) (string, bool) {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if h, ok := m.Data.(metricdata.Histogram[float64]); ok && m.Name == "http.server.request.duration" {
+				v, ok := h.DataPoints[0].Attributes.Value("http.route")
+				return v.AsString(), ok
+			}
+		}
+	}
+	t.Fatal("no http.server.request.duration metric")
+	return "", false
+}
+
+func TestHTTPRouteInSpanAndMetric(t *testing.T) {
+	cases := []struct {
+		name, pattern, path, wantSpan, wantRoute string
+	}{
+		{"method pattern", "GET /orders/{id}", "/orders/42", "GET /orders/{id}", "/orders/{id}"},
+		{"plain pattern", "/health", "/health", "GET /health", "/health"},
+		{"no route", "/orders/{id}", "/other", "GET", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			spans, reader := setup(t)
+			mux := http.NewServeMux()
+			mux.HandleFunc(tc.pattern, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			srv := httptest.NewServer(httpx.Chain(mux, otelkit.HTTPMiddleware()))
+			defer srv.Close()
+			resp, err := http.Get(srv.URL + tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			srv.Close() // waits for the handler, so the span has ended
+
+			s := byKind(t, spans.GetSpans(), trace.SpanKindServer)
+			if s.Name != tc.wantSpan {
+				t.Errorf("span name = %q, want %q", s.Name, tc.wantSpan)
+			}
+			route, ok := metricRoute(t, reader)
+			if route != tc.wantRoute || ok != (tc.wantRoute != "") {
+				t.Errorf("metric http.route = %q (set %v), want %q", route, ok, tc.wantRoute)
+			}
+		})
+	}
+}

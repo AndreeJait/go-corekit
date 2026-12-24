@@ -2,6 +2,7 @@ package otel
 
 import (
 	"net/http"
+	"strings"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/trace"
@@ -17,8 +18,11 @@ import (
 //
 //	h := httpx.Chain(mux, otelkit.HTTPMiddleware(), httpx.RequestID(), httpx.AccessLog(log), ...)
 //
-// It works the same around Gin and Echo engines. Spans are named after the
-// method ("GET"); pass otelhttp options to change that.
+// It works the same around Gin and Echo engines. Behind an http.ServeMux,
+// spans are named after the method and the matched route
+// ("GET /orders/{id}") and metrics carry http.route; elsewhere (Gin, Echo,
+// no route matched) spans are named after the method only ("GET"). Pass
+// otelhttp options to change that.
 //
 // It also stores the trace id with [logger.WithTraceID], so error responses
 // carry it: [httpx.WriteError] puts it in the body and the X-Trace-ID
@@ -27,9 +31,31 @@ import (
 func HTTPMiddleware(opts ...otelhttp.Option) httpx.Middleware {
 	return func(next http.Handler) http.Handler {
 		return otelhttp.NewHandler(withTraceID(next), "http.server", append([]otelhttp.Option{
-			otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
+			otelhttp.WithSpanNameFormatter(spanName),
 		}, opts...)...)
 	}
+}
+
+// spanName is "METHOD route" once the mux has set r.Pattern, as the
+// OpenTelemetry HTTP conventions name server spans, and "METHOD" before
+// that. otelhttp calls it when the span starts and again after the handler.
+func spanName(_ string, r *http.Request) string {
+	if route := route(r.Pattern); route != "" {
+		return r.Method + " " + route
+	}
+	return r.Method
+}
+
+// route strips the method and host from a ServeMux pattern:
+// "GET example.com/orders/{id}" gives "/orders/{id}".
+func route(pattern string) string {
+	if i := strings.IndexByte(pattern, ' '); i >= 0 {
+		pattern = pattern[i+1:]
+	}
+	if i := strings.IndexByte(pattern, '/'); i >= 0 {
+		return pattern[i:]
+	}
+	return ""
 }
 
 // withTraceID copies the trace id of the request's span into the context
@@ -37,7 +63,12 @@ func HTTPMiddleware(opts ...otelhttp.Option) httpx.Middleware {
 func withTraceID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if sc := trace.SpanContextFromContext(r.Context()); sc.HasTraceID() {
-			r = r.WithContext(logger.WithTraceID(r.Context(), sc.TraceID().String()))
+			rc := r.WithContext(logger.WithTraceID(r.Context(), sc.TraceID().String()))
+			next.ServeHTTP(w, rc)
+			// The mux sets Pattern on the request it got; otelhttp reads it
+			// from its own, for the span name and the http.route label.
+			r.Pattern = rc.Pattern
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

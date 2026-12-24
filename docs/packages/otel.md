@@ -46,6 +46,12 @@ so otelhttp, otelconnect and otelpgx report through it. Call it first in `main`.
 `OTEL_RESOURCE_ATTRIBUTES` and the other standard `OTEL_EXPORTER_OTLP_*` variables also work. Use
 `console` locally to see spans on stdout, `none` to turn an export off.
 
+!!! warning "Jaeger takes traces only"
+    Jaeger accepts OTLP traces but answers `404` to `/v1/metrics`. If `Endpoint` points straight at
+    Jaeger, set `OTEL_METRICS_EXPORTER=none`; otherwise every metrics export fails and `Shutdown`
+    returns the error. To keep metrics, send both signals to an OpenTelemetry Collector, which passes
+    traces to Jaeger and metrics to Prometheus.
+
 ## HTTP
 
 ```go
@@ -57,8 +63,13 @@ client.Transport = otelkit.HTTPTransport(client.Transport) // one span per call,
 
 `HTTPMiddleware` is an `httpx.Middleware`, so it wraps [Gin](http-gin.md) and [Echo](http-echo.md)
 engines the same way. Put it first so its span covers the other middleware. It continues a trace sent
-by the caller (`traceparent` header), names spans after the method, and records the standard HTTP
-server metrics (`http.server.request.duration`, …).
+by the caller (`traceparent` header) and records the standard HTTP server metrics
+(`http.server.request.duration`, …).
+
+Behind an `http.ServeMux`, spans are named after the method and the matched route
+(`GET /orders/{id}`), and metrics carry `http.route`, never the raw path. Gin and Echo don't set
+`r.Pattern`, so their spans are named after the method only (`GET`); requests that match no route
+too.
 
 It also stores the trace id with `logger.WithTraceID`, so errors carry it:
 `httpx.WriteError` adds `trace_id` to the body and an `X-Trace-ID` header, and the
