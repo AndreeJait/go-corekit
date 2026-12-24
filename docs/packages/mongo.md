@@ -58,3 +58,17 @@ Errors keep the driver error too: `errors.Is(err, driver.ErrNoDocuments)` (the d
   this manager does not. Check `mongo.IsTransient(err)` and retry the whole call with
   [`retry`](retry.md) if you want that. A commit with an unknown result is retried (up to 3 times).
 - `Open` fails with `mongo: connect` (bad URI) or `mongo: ping`; nothing is left open.
+
+## Tracing
+
+```go
+client, err := mongo.Open(ctx, cfg.Mongo, mongo.WithTracing())
+```
+
+`WithTracing` gives each command a client span named after the command and collection (`find
+orders`), with `db.system.name`, `db.namespace`, `db.operation.name` and `db.collection.name`. The
+spans go through the global tracer provider. A span starts only under a recording span (a request,
+message or job), and the command text is not recorded, since it can hold personal data. A failed
+command marks its span failed, with the server's error name (`CommandNotFound`) as `error.type`.
+OpenTelemetry's contrib otelmongo only supports the v1 driver, so this monitor is built in.
+`WithMonitor` sets any other `event.CommandMonitor`. See [otel](otel.md#databases-and-redis).
