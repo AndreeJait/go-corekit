@@ -24,6 +24,10 @@ import (
 // no route matched) spans are named after the method only ("GET"). Pass
 // otelhttp options to change that.
 //
+// Middleware that copies the request (RequestID, Timeout, anything calling
+// r.WithContext) hides the route the mux sets on its copy. Wrap each mux
+// in [Route] so the route still reaches the span and the metrics.
+//
 // It also stores the trace id with [logger.WithTraceID], so error responses
 // carry it: [httpx.WriteError] puts it in the body and the X-Trace-ID
 // header, and the rpc/connect RequestID interceptor in Connect error
@@ -32,9 +36,24 @@ func HTTPMiddleware(opts ...otelhttp.Option) httpx.Middleware {
 	return func(next http.Handler) http.Handler {
 		return otelhttp.NewHandler(withTraceID(next), "http.server", append([]otelhttp.Option{
 			otelhttp.WithSpanNameFormatter(spanName),
+			otelhttp.WithRouteTracking(),
 		}, opts...)...)
 	}
 }
+
+// Route records the route matched by mux on the span and metrics of the
+// enclosing [HTTPMiddleware], even when the middleware between them copies
+// the request. Wrap every ServeMux, directly, as the innermost handler;
+// with nested muxes the innermost matched route wins:
+//
+//	rest := http.NewServeMux() // "GET /v1/orders/{id}", ...
+//	mux := http.NewServeMux()
+//	mux.Handle("/v1/", httpx.Chain(otelkit.Route(rest), httpx.Timeout(5*time.Second)))
+//	h := httpx.Chain(otelkit.Route(mux), otelkit.HTTPMiddleware(), httpx.RequestID(), ...)
+//
+// Without Route, the API above records no http.route at all: RequestID
+// passes a copy of the request to the mux.
+func Route(mux http.Handler) http.Handler { return otelhttp.RouteMiddleware(mux) }
 
 // spanName is "METHOD route" once the mux has set r.Pattern, as the
 // OpenTelemetry HTTP conventions name server spans, and "METHOD" before
