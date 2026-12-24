@@ -48,8 +48,12 @@ type Config struct {
 // Open creates a client from cfg and pings the primary, so a wrong URI or a
 // server that is down fails here and not on the first request. Zero values
 // in cfg keep the driver's defaults. Disconnect the client on shutdown.
-func Open(ctx context.Context, cfg Config) (*driver.Client, error) {
+// Pass [WithTracing] to trace commands.
+func Open(ctx context.Context, cfg Config, openOpts ...OpenOption) (*driver.Client, error) {
 	opts := options.Client().ApplyURI(cfg.URI)
+	for _, o := range openOpts {
+		o(opts)
+	}
 	if cfg.MaxPoolSize > 0 {
 		opts.SetMaxPoolSize(cfg.MaxPoolSize)
 	}
