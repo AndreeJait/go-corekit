@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/AndreeJait/go-corekit/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* **httpx:** trace id in error responses ([#32](https://github.com/AndreeJait/go-corekit/issues/32)) ([3c52fa7](https://github.com/AndreeJait/go-corekit/commit/3c52fa79fcd321165efe939385e3f69138bfdcaf))
+
 ## [0.3.0](https://github.com/AndreeJait/go-corekit/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
