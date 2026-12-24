@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/AndreeJait/go-corekit/compare/outbox/mysql/v0.1.0...outbox/mysql/v0.2.0) (2026-12-24)
+
+
+### Features
+
+* **outbox:** Pending on the Postgres and MySQL stores ([5e59929](https://github.com/AndreeJait/go-corekit/commit/5e59929d8af85390e82124a64370d46912b37d18))
+
 ## 0.1.0 (2026-12-10)
 
 
