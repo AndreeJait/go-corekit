@@ -236,8 +236,8 @@ func TestOutboxStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.End()
-	if p := find(t, points(t, reader, "corekit.outbox.pending"), nil); p["value"] != int64(2) {
-		t.Fatalf("pending = %v, want 2", p["value"])
+	if pts := points(t, reader, "corekit.outbox.pending"); len(pts) != 0 {
+		t.Fatalf("pending = %v before the relay ever counted, want no point", pts)
 	}
 
 	var sent []pubsub.Message
@@ -253,6 +253,9 @@ func TestOutboxStore(t *testing.T) {
 	ctx := context.Background()
 	if _, err := relay.RelayOnce(ctx); err == nil {
 		t.Fatal("want the broker error")
+	}
+	if p := find(t, points(t, reader, "corekit.outbox.pending"), nil); p["value"] != int64(2) {
+		t.Fatalf("pending = %v after the failed round, want 2", p["value"])
 	}
 	fail = false
 	if n, err := relay.RelayOnce(ctx); n != 2 || err != nil {
@@ -289,6 +292,12 @@ func TestOutboxStore(t *testing.T) {
 	find(t, relayed, map[string]any{"messaging.destination.name": "orders.paid", "value": int64(1)})
 	if p := find(t, points(t, reader, "corekit.outbox.pending"), nil); p["value"] != int64(0) {
 		t.Fatalf("pending = %v after relay, want 0", p["value"])
+	}
+	// Collecting must not query the store: at shutdown its pool is closed.
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if p := find(t, points(t, reader, "corekit.outbox.pending"), nil); p["value"] != int64(0) {
+		t.Fatalf("pending = %v while the store is locked, want the cached 0", p["value"])
 	}
 }
 
