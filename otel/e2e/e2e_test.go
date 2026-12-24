@@ -22,7 +22,10 @@ import (
 	"github.com/exaring/otelpgx"
 	"github.com/testcontainers/testcontainers-go"
 	tckafka "github.com/testcontainers/testcontainers-go/modules/kafka"
+	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
+	"github.com/testcontainers/testcontainers-go/wait"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -38,8 +41,10 @@ import (
 )
 
 var (
-	pgURL   string
-	brokers []string
+	pgURL    string
+	brokers  []string
+	redisURL string
+	mysqlDSN string
 )
 
 func TestMain(m *testing.M) {
@@ -66,13 +71,33 @@ func TestMain(m *testing.M) {
 			brokers, kErr = kc.Brokers(ctx)
 		}
 	})
+	var rc *tcredis.RedisContainer
+	var mc *tcmysql.MySQLContainer
+	var rErr, mErr error
+	wg.Go(func() {
+		rc, rErr = tcredis.Run(ctx, "redis:7-alpine")
+		if rErr == nil {
+			redisURL, rErr = rc.ConnectionString(ctx)
+		}
+	})
+	wg.Go(func() {
+		mc, mErr = tcmysql.Run(ctx, "mysql:8.4",
+			// The default 60 s is too short for a first boot on a busy host; both
+			// the outer deadline and the log wait need raising (as in outbox/mysql).
+			testcontainers.WithWaitStrategyAndDeadline(3*time.Minute,
+				wait.ForLog("port: 3306  MySQL Community Server").WithStartupTimeout(3*time.Minute)))
+		if mErr == nil {
+			mysqlDSN, mErr = mc.ConnectionString(ctx)
+		}
+	})
 	wg.Wait()
-	if pgErr != nil || kErr != nil {
-		log.Fatalf("start containers: postgres %v, kafka %v", pgErr, kErr)
+	if pgErr != nil || kErr != nil || rErr != nil || mErr != nil {
+		log.Fatalf("start containers: postgres %v, kafka %v, redis %v, mysql %v", pgErr, kErr, rErr, mErr)
 	}
 	code := m.Run()
-	_ = testcontainers.TerminateContainer(pg)
-	_ = testcontainers.TerminateContainer(kc)
+	for _, c := range []testcontainers.Container{pg, kc, rc, mc} {
+		_ = testcontainers.TerminateContainer(c)
+	}
 	os.Exit(code)
 }
 
