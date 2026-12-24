@@ -71,3 +71,9 @@ DROP TABLE `outbox`;
 - `Add` writes all messages with one statement, in the transaction from `ctx`.
 - `Relay` locks the oldest rows with `FOR UPDATE SKIP LOCKED`, publishes them, and **deletes** them
   in the same transaction. If publishing fails, the transaction rolls back and the rows stay.
+
+## Pending messages
+
+Both stores have `Pending(ctx) (int64, error)`, the number of messages waiting to be relayed. The
+[otel](otel.md#outbox-relay) module's `OutboxStore` reports it as the `corekit.outbox.pending` gauge,
+read once per metrics export. It counts the whole table.
