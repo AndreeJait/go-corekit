@@ -109,13 +109,81 @@ By default otelconnect does not trust a caller's trace: the server span starts a
 links the caller's. Between your own services pass `WithTrustRemote()` to get one trace; at a public
 edge leave it out. Clients use `otelconnect.NewInterceptor()` the same way.
 
-## Postgres
+## Databases and Redis
+
+Database and Redis calls get spans from the usual OpenTelemetry instrumentation, given to the
+go-corekit adapters as options or hooks. They start a span only inside a request, message or job span:
+background polls (the outbox relay, an idle stream subscriber, scheduler locks) leave no trace.
+
+| Adapter | How | Library |
+|---|---|---|
+| [Postgres](sql-postgres.md) | `postgres.Open(ctx, cfg, postgres.WithTracer(otelpgx.NewTracer()))` | [otelpgx](https://github.com/exaring/otelpgx) (child spans only by itself) |
+| [MySQL](sql-mysql.md) | `mysql.Open(ctx, cfg, mysql.WithOpenDB(...otelsql.OpenDB...))`, see below | [otelsql](https://github.com/XSAM/otelsql) |
+| [MongoDB](mongo.md) | `mongo.Open(ctx, cfg, mongo.WithTracing())` | built in: contrib's otelmongo only supports driver v1 |
+| Redis: [cache](cache-redis.md), [idempotency](idempotency-stores.md), [streams](pubsub-redisstream.md), [scheduler lock](scheduler-redis.md) | one hook on the shared client, see below | [redisotel](https://github.com/redis/go-redis/tree/master/extra/redisotel) |
 
 ```go
-pool, err := postgres.Open(ctx, cfg.Postgres, postgres.WithTracer(otelpgx.NewTracer()))
+// Redis: the four adapters take your client, so one hook traces them all.
+tp := otelkit.ChildSpansOnly(otel.GetTracerProvider())
+if err := redisotel.InstrumentTracing(rdb, redisotel.WithTracerProvider(tp)); err != nil {
+    return err
+}
+
+// MySQL
+db, err := mysql.Open(ctx, cfg.MySQL, mysql.WithOpenDB(func(c driver.Connector) *sql.DB {
+    return otelsql.OpenDB(c, otelsql.WithTracerProvider(tp),
+        otelsql.WithSpanOptions(otelsql.SpanOptions{OmitConnResetSession: true}))
+}))
 ```
 
-[otelpgx](https://github.com/exaring/otelpgx) gives a span per query, a child of the request's span.
+`ChildSpansOnly(tp)` wraps a tracer provider so a span starts only under a recording one. redisotel and
+otelsql otherwise start a new trace for every call. In the e2e test, one idle Redis stream subscriber
+recorded 11 spans in 3.5 s with plain redisotel (group setup, reclaim checks, a blocking read every
+second, dials), and none with `ChildSpansOnly`.
+
+## Scheduler jobs
+
+```go
+sched := memory.NewScheduler(memory.WithLocker(otelkit.Locker(schedredis.New(rdb))))
+sched.Add(otelkit.Job(scheduler.Job{Name: "expire-orders", Schedule: scheduler.Every(time.Minute), Run: expire}))
+```
+
+`Job` gives each run a span named `job <name>`. The job's Redis, SQL and HTTP calls are its children,
+and an error or panic marks it failed. The panic still reaches the scheduler, which logs it. `Locker`
+counts ticks skipped because another instance held the lock.
+
+## Outbox relay
+
+```go
+store := outboxpg.New(txm)
+pub := otelkit.Publisher(outbox.NewPublisher(store))            // business code: trace context saved with each message
+relay := outbox.NewRelay(otelkit.OutboxStore(store), kafkaPub)  // relay: traced and measured
+```
+
+Each relayed batch gets an `outbox relay` span. It starts a new trace linked to the trace of every
+message in the batch, since one batch carries messages from many requests. The consumer still
+continues the request's trace, because the saved headers are sent unchanged. Empty polls record
+nothing. The [outbox stores](outbox-stores.md) implement `Pending`, which feeds the
+`corekit.outbox.pending` gauge.
+
+## Metrics
+
+Every entry point records one histogram (seconds), which gives rate, errors and duration (RED):
+
+| Metric | Recorded by | Labels |
+|---|---|---|
+| `http.server.request.duration` | `HTTPMiddleware` | `http.route`, `http.request.method`, `http.response.status_code` |
+| `http.client.request.duration` | `HTTPTransport` | `server.address`, `http.request.method`, `http.response.status_code` |
+| `rpc.server.call.duration` | otelconnect | `rpc.system.name`, `rpc.method` (`orders.v1.OrderService/GetOrder`), `rpc.response.status_code` |
+| `messaging.client.operation.duration` | `Publisher` | `messaging.destination.name`, `messaging.operation.name=send`, `error.type` |
+| `messaging.process.duration` | `Consume` | `messaging.destination.name`, `messaging.operation.name=process`, `error.type` |
+| `corekit.job.duration` | `Job`, `Locker` | `job.name`, `outcome` = `ok`, `error` or `skipped` |
+| `corekit.outbox.relay.duration` | `OutboxStore` | `error.type` (rounds that moved messages or failed) |
+| `corekit.outbox.relayed` (counter) | `OutboxStore` | `messaging.destination.name` |
+| `corekit.outbox.pending` (gauge) | `OutboxStore` + `Pending` | — |
+
+`error.type` is the [errs](errs.md) kind of the error (`internal`, `invalid`, `unavailable`, …), never
+its message. Labels never hold IDs or raw paths, so a service stays well under 1,000 series.
 
 ## When the collector is down
 
@@ -128,8 +196,10 @@ pool, err := postgres.Open(ctx, cfg.Postgres, postgres.WithTracer(otelpgx.NewTra
 
 ## Tested
 
-Unit tests check setup, resource attributes, sampling, HTTP client → server, logs, and HTTP → publish
-→ consume as one trace in memory. The `otel/e2e` module checks the same with real servers: HTTP →
+Unit tests check setup, resource attributes, sampling, HTTP client → server, route names, logs,
+HTTP → publish → consume as one trace in memory, job outcomes (two schedulers sharing a locker), the
+outbox relay's links and metrics, and the messaging metrics. The `otel/e2e` module checks the same with real servers: HTTP →
 service → Postgres, HTTP → Kafka → consumer (and the consumer's log line has the trace id), and a
 Connect client → server with `connectkit.ServerOptions` (handler and access log lines have the trace
-id).
+id), the four Redis adapters on one traced client (an idle subscriber records nothing), and MySQL
+through otelsql.

@@ -3,14 +3,17 @@ package otel
 import (
 	"context"
 	"maps"
+	"time"
 
 	otelapi "go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/AndreeJait/go-corekit/errs"
 	"github.com/AndreeJait/go-corekit/pubsub"
 )
 
@@ -22,9 +25,20 @@ const scope = "github.com/AndreeJait/go-corekit/otel"
 //
 // Wrap the outbox publisher the same way: headers are stored with the
 // event, so the trace continues after the relay sends it.
-func Publisher(p pubsub.Publisher) pubsub.Publisher { return publisher{p} }
+//
+// Each message also records messaging.client.operation.duration (the
+// time of the Publish call), with messaging.destination.name,
+// messaging.operation.name "send" and, on failure, error.type.
+func Publisher(p pubsub.Publisher) pubsub.Publisher {
+	h, _ := otelapi.Meter(scope).Float64Histogram("messaging.client.operation.duration", metric.WithUnit("s"),
+		metric.WithDescription("Duration of messaging operations, per message."))
+	return publisher{next: p, hist: h}
+}
 
-type publisher struct{ next pubsub.Publisher }
+type publisher struct {
+	next pubsub.Publisher
+	hist metric.Float64Histogram
+}
 
 func (p publisher) Publish(ctx context.Context, msgs ...pubsub.Message) error {
 	tracer := otelapi.Tracer(scope)
@@ -41,13 +55,12 @@ func (p publisher) Publish(ctx context.Context, msgs ...pubsub.Message) error {
 		m.Headers = h
 		out[i], spans[i] = m, span
 	}
+	start := time.Now()
 	err := p.next.Publish(ctx, out...)
-	for _, span := range spans {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-		}
-		span.End()
+	d := time.Since(start).Seconds()
+	for i, span := range spans {
+		endSpan(span, err)
+		p.hist.Record(context.WithoutCancel(ctx), d, metric.WithAttributes(metricAttrs(msgs[i].Topic, "send", err)...))
 	}
 	return err
 }
@@ -57,22 +70,53 @@ func (p publisher) Publish(ctx context.Context, msgs ...pubsub.Message) error {
 // handler. A handler error marks the span as failed. Put it first:
 //
 //	h := pubsub.Chain(handle, otelkit.Consume(), middleware.Recover(), middleware.Log(log), ...)
+//
+// Each message also records messaging.process.duration, with
+// messaging.destination.name, messaging.operation.name "process" and, when
+// the handler fails, error.type (the errs kind, such as "internal").
+// Since middleware.Recover runs inside it, a panic counts as an error.
 func Consume() pubsub.Middleware {
+	hist, _ := otelapi.Meter(scope).Float64Histogram("messaging.process.duration", metric.WithUnit("s"),
+		metric.WithDescription("Duration of message handlers."))
 	return func(next pubsub.Handler) pubsub.Handler {
 		return func(ctx context.Context, msg pubsub.Message) error {
+			start := time.Now()
 			ctx = otelapi.GetTextMapPropagator().Extract(ctx, propagation.MapCarrier(msg.Headers))
 			ctx, span := otelapi.Tracer(scope).Start(ctx, "process "+msg.Topic,
 				trace.WithSpanKind(trace.SpanKindConsumer),
 				trace.WithAttributes(messageAttrs(msg, "process")...))
-			defer span.End()
 			err := next(ctx, msg)
-			if err != nil {
-				span.RecordError(err)
-				span.SetStatus(codes.Error, err.Error())
-			}
+			endSpan(span, err)
+			hist.Record(context.WithoutCancel(ctx), time.Since(start).Seconds(),
+				metric.WithAttributes(metricAttrs(msg.Topic, "process", err)...))
 			return err
 		}
 	}
+}
+
+// metricAttrs are the low-cardinality labels of the messaging metrics.
+func metricAttrs(topic, op string, err error) []attribute.KeyValue {
+	attrs := []attribute.KeyValue{semconv.MessagingDestinationName(topic), semconv.MessagingOperationName(op)}
+	if err != nil {
+		attrs = append(attrs, errorType(err))
+	}
+	return attrs
+}
+
+// errorType is the error.type label: the errs kind of err ("internal",
+// "not_found", ...), never the message, so it has a handful of values.
+func errorType(err error) attribute.KeyValue {
+	return semconv.ErrorTypeKey.String(errs.KindOf(err).String())
+}
+
+// endSpan marks span failed when err is not nil, then ends it.
+func endSpan(span trace.Span, err error) {
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		span.SetAttributes(errorType(err))
+	}
+	span.End()
 }
 
 func messageAttrs(m pubsub.Message, op string) []attribute.KeyValue {

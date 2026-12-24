@@ -27,3 +27,11 @@ Passes the shared [cache suite](testing-adapters.md), so it behaves like the in-
 - TTLs have millisecond precision.
 - `WithPrefix` puts a prefix in front of every key, so several caches can share one database.
 - Connection errors are returned wrapped (`redis cache: get <key>: ...`), never as `ErrNotFound`.
+
+## Tracing
+
+`New` takes your Redis client, so tracing goes on the client: one
+[redisotel](https://github.com/redis/go-redis/tree/master/extra/redisotel) hook traces the cache, the
+idempotency store, Redis streams and the scheduler lock together. Pass
+`otelkit.ChildSpansOnly(otel.GetTracerProvider())` as its tracer provider, so background polls don't
+start traces. See [otel](otel.md#databases-and-redis).
