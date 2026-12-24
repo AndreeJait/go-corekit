@@ -38,7 +38,7 @@ RPC codes.
 
 | Interceptor | In handlers | In clients |
 |---|---|---|
-| `RequestID()` | Reads `X-Request-ID` (gRPC metadata `x-request-id`) or makes one, puts it in the context, sends it back | Sends the context's request id |
+| `RequestID()` | Reads `X-Request-ID` (gRPC metadata `x-request-id`) or makes one, puts it in the context, sends it back. Behind `httpx.RequestID` it uses that id, so the response has one. Errors also get `X-Trace-ID` when the context has a trace id (see [otel](otel.md)) | Sends the context's request id |
 | `Log(log)` | One line per call: procedure, protocol, code, duration. Server faults = error, other errors = warn | — |
 | `Recover(log)` | Panic → `internal` for the client, error log with the stack | — |
 | `Timeout(d)` | Deadline for every call | Deadline for unary calls |
