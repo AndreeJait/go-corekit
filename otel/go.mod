@@ -3,7 +3,7 @@ module github.com/AndreeJait/go-corekit/otel
 go 1.26.0
 
 require (
-	github.com/AndreeJait/go-corekit v0.3.0
+	github.com/AndreeJait/go-corekit v0.4.0
 	github.com/google/uuid v1.6.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0

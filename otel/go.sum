@@ -1,5 +1,5 @@
-github.com/AndreeJait/go-corekit v0.3.0 h1:RxBcdLHHve0T6OyYMzMl2JLWN2Im/qDOEE4xly5FFkg=
-github.com/AndreeJait/go-corekit v0.3.0/go.mod h1:g5vqOPvsO+ZcaKUXqh78+iEHm4hUjCeexq8U+7/Wry0=
+github.com/AndreeJait/go-corekit v0.4.0 h1:llr3l0VgrSQFevbIej7zyXulEpArUMg4yMUNY1bPYsE=
+github.com/AndreeJait/go-corekit v0.4.0/go.mod h1:g5vqOPvsO+ZcaKUXqh78+iEHm4hUjCeexq8U+7/Wry0=
 github.com/cenkalti/backoff/v7 v7.0.3 h1:oJlXCmDgfNcGYViwioz1cZ1kHebejP4OLfJ/gqMQVWA=
 github.com/cenkalti/backoff/v7 v7.0.3/go.mod h1:qcKBGwsu4hpxHtQ8tWYsQ+ifzx2+sS+Xx/3jfe30lI8=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
