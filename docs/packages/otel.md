@@ -75,6 +75,20 @@ Behind an `http.ServeMux`, spans are named after the method and the matched rout
 `r.Pattern`, so their spans are named after the method only (`GET`); requests that match no route
 too.
 
+The mux sets the route on the request it receives. Middleware that copies the request
+(`httpx.RequestID`, `httpx.Timeout`, anything calling `r.WithContext`) hides it from
+`HTTPMiddleware`, and then no request gets `http.route`. Wrap each mux in `otelkit.Route`, as the
+innermost handler:
+
+```go
+rest := http.NewServeMux() // "GET /v1/orders/{id}", ...
+mux := http.NewServeMux()
+mux.Handle("/v1/", httpx.Chain(otelkit.Route(rest), httpx.Timeout(5*time.Second)))
+h := httpx.Chain(otelkit.Route(mux), otelkit.HTTPMiddleware(), httpx.RequestID(), httpx.AccessLog(log))
+```
+
+With nested muxes the innermost matched route wins (`/v1/orders/{id}`, not `/v1/`).
+
 It also stores the trace id with `logger.WithTraceID`, so errors carry it:
 `httpx.WriteError` adds `trace_id` to the body and an `X-Trace-ID` header, and the
 [rpc/connect](rpc-connect.md) `RequestID` interceptor adds `X-Trace-ID` to Connect and gRPC error

@@ -422,3 +422,37 @@ func TestServiceInstanceID(t *testing.T) {
 		t.Fatalf("service.instance.id = %q, want the one from OTEL_RESOURCE_ATTRIBUTES", got)
 	}
 }
+
+// The template's shape: middleware that copies the request (RequestID)
+// between HTTPMiddleware and an outer mux that hands /v1/ to an inner mux.
+// Route around each mux carries the innermost route through the copies.
+func TestHTTPRouteThroughCopyingMiddlewareAndNestedMuxes(t *testing.T) {
+	for _, withRoute := range []bool{false, true} {
+		spans, reader := setup(t)
+		wrap := func(h http.Handler) http.Handler { return h }
+		if withRoute {
+			wrap = otelkit.Route
+		}
+		inner := http.NewServeMux()
+		inner.HandleFunc("GET /v1/orders/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+		outer := http.NewServeMux()
+		outer.Handle("/v1/", httpx.Chain(wrap(inner), httpx.Timeout(time.Second)))
+		srv := httptest.NewServer(httpx.Chain(wrap(outer), otelkit.HTTPMiddleware(), httpx.RequestID()))
+		resp, err := http.Get(srv.URL + "/v1/orders/42")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		srv.Close()
+
+		name := byKind(t, spans.GetSpans(), trace.SpanKindServer).Name
+		route, _ := metricRoute(t, reader)
+		wantName, wantRoute := "GET", ""
+		if withRoute {
+			wantName, wantRoute = "GET /v1/orders/{id}", "/v1/orders/{id}"
+		}
+		if name != wantName || route != wantRoute {
+			t.Errorf("Route %v: span %q, http.route %q; want %q, %q", withRoute, name, route, wantName, wantRoute)
+		}
+	}
+}
