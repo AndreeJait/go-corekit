@@ -30,5 +30,19 @@ Use the `...Context` methods (`InfoContext`, `ErrorContext`); plain `Info` has n
 | `Level` | `debug`, `info`, `warn`, `error` | `info` |
 | `Writer` | any `io.Writer` | `os.Stdout` |
 | `AddSource` | add file:line | `false` |
+| `LevelVar` | a `*slog.LevelVar` that holds the level, so it can change while running | `nil` (level fixed) |
+
+## Changing the level while running
+
+Pass a `slog.LevelVar`. `New` sets it to `Level`; setting it later changes the level of the logger
+you already have, with no restart:
+
+```go
+lv := new(slog.LevelVar)
+log, _ := logger.New(logger.Options{Level: "info", LevelVar: lv})
+lv.Set(slog.LevelDebug) // debug lines show from now on
+```
+
+The [debug](debug.md) server's `/debug/loglevel` endpoint reads and sets it over HTTP.
 
 To add context fields to your own handler, wrap it with `logger.NewContextHandler(h)`.

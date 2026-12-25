@@ -56,6 +56,7 @@ nav:
       - logger: packages/logger.md
       - errs: packages/errs.md
       - health: packages/health.md
+      - debug: packages/debug.md
       - httpx: packages/httpx.md
       - httpclient: packages/httpclient.md
       - retry: packages/retry.md

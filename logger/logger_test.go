@@ -119,3 +119,24 @@ func (h addTraceID) Handle(ctx context.Context, r slog.Record) error {
 	r.AddAttrs(slog.String("trace_id", "trace-1"))
 	return h.Handler.Handle(ctx, r)
 }
+
+func TestLevelVarChangesLevelLive(t *testing.T) {
+	var buf bytes.Buffer
+	lv := new(slog.LevelVar)
+	log, err := logger.New(logger.Options{Writer: &buf, Level: "warn", LevelVar: lv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lv.Level() != slog.LevelWarn {
+		t.Fatalf("LevelVar = %v, want WARN from Options.Level", lv.Level())
+	}
+	log.Info("hidden")
+	lv.Set(slog.LevelDebug)
+	log.Debug("shown")
+	lv.Set(slog.LevelInfo)
+	log.Debug("hidden again")
+	out := buf.String()
+	if strings.Contains(out, "hidden") || !strings.Contains(out, "shown") {
+		t.Fatalf("output = %q, want only the debug line logged while the level was debug", out)
+	}
+}

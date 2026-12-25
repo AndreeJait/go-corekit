@@ -33,6 +33,10 @@ type Options struct {
 	Writer io.Writer
 	// AddSource adds the file and line of the log call.
 	AddSource bool
+	// LevelVar, if set, holds the level: New sets it to Level, and setting
+	// it later changes the level of the running logger (see the debug
+	// package's /debug/loglevel). Nil means the level is fixed.
+	LevelVar *slog.LevelVar
 }
 
 // New returns a logger that adds context fields to every record.
@@ -45,7 +49,12 @@ func New(opts Options) (*slog.Logger, error) {
 	if w == nil {
 		w = os.Stdout
 	}
-	ho := &slog.HandlerOptions{Level: level, AddSource: opts.AddSource}
+	var lv slog.Leveler = level
+	if opts.LevelVar != nil {
+		opts.LevelVar.Set(level)
+		lv = opts.LevelVar
+	}
+	ho := &slog.HandlerOptions{Level: lv, AddSource: opts.AddSource}
 	var h slog.Handler
 	switch strings.ToLower(opts.Format) {
 	case "", "json":
