@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/AndreeJait/go-corekit/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **debug:** debug server with pprof, runtime stats, build info and live log level ([#36](https://github.com/AndreeJait/go-corekit/issues/36)) ([255ced6](https://github.com/AndreeJait/go-corekit/commit/255ced6ff8848544417377192ea033fcffde8ecd))
+
 ## [0.4.0](https://github.com/AndreeJait/go-corekit/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 
