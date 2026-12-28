@@ -13,6 +13,7 @@ Standard library only. Released together, from **v0.1.0**.
 | [`logger`](logger.md) | `log/slog` setup and context fields | Preview |
 | [`errs`](errs.md) | Typed application errors, mapped to HTTP status | Preview |
 | [`health`](health.md) | Liveness and readiness checks | Preview |
+| [`debug`](debug.md) | Debug server: pprof, runtime stats, build info, live log level | Preview |
 | [`httpx`](httpx.md) | HTTP server lifecycle, middleware, JSON and error helpers on `net/http` | Preview |
 | [`httpclient`](httpclient.md) | HTTP client with timeouts, safe retries and a circuit breaker per host | Preview |
 | [`retry`](retry.md) | Retry with exponential backoff and jitter | Preview |
