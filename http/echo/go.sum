@@ -1,5 +1,5 @@
-github.com/AndreeJait/go-corekit v0.3.0 h1:RxBcdLHHve0T6OyYMzMl2JLWN2Im/qDOEE4xly5FFkg=
-github.com/AndreeJait/go-corekit v0.3.0/go.mod h1:g5vqOPvsO+ZcaKUXqh78+iEHm4hUjCeexq8U+7/Wry0=
+github.com/AndreeJait/go-corekit v0.6.0 h1:AvtOX5tc9jyQW3xa5IN4fuWqrpe9n9dJvZyu/guorFU=
+github.com/AndreeJait/go-corekit v0.6.0/go.mod h1:g5vqOPvsO+ZcaKUXqh78+iEHm4hUjCeexq8U+7/Wry0=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/labstack/echo/v5 v5.4.7 h1:u9lyNe8jeR2foESc3l+Pct6kN68WzU9LWCc6bCA96oo=

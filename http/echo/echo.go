@@ -84,6 +84,7 @@ var statusKind = map[int]errs.Kind{
 	http.StatusForbidden:           errs.Forbidden,
 	http.StatusNotFound:            errs.NotFound,
 	http.StatusConflict:            errs.Conflict,
+	http.StatusTooManyRequests:     errs.RateLimited,
 	http.StatusInternalServerError: errs.Internal,
 	http.StatusServiceUnavailable:  errs.Unavailable,
 }
