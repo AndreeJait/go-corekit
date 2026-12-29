@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/AndreeJait/go-corekit/compare/rpc/connect/v0.1.2...rpc/connect/v0.2.0) (2026-12-29)
+
+
+### Features
+
+* **rpc/connect:** field details, RateLimit and Authenticate interceptors ([668386e](https://github.com/AndreeJait/go-corekit/commit/668386e1dd8eb1fea43b88f83c969ec30f7445e5))
+
 ## [0.1.2](https://github.com/AndreeJait/go-corekit/compare/rpc/connect/v0.1.1...rpc/connect/v0.1.2) (2026-12-24)
 
 
