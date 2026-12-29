@@ -25,6 +25,7 @@ import (
 	reflectionpb "google.golang.org/grpc/reflection/grpc_reflection_v1"
 	"google.golang.org/grpc/status"
 
+	"github.com/AndreeJait/go-corekit/auth"
 	"github.com/AndreeJait/go-corekit/errs"
 	"github.com/AndreeJait/go-corekit/health"
 	"github.com/AndreeJait/go-corekit/httpx"
@@ -32,6 +33,7 @@ import (
 	connectkit "github.com/AndreeJait/go-corekit/rpc/connect"
 	greetv1 "github.com/AndreeJait/go-corekit/rpc/connect/internal/testpb/greet/v1"
 	"github.com/AndreeJait/go-corekit/rpc/connect/internal/testpb/greet/v1/greetv1connect"
+	"github.com/AndreeJait/go-corekit/validate"
 )
 
 // greeter is the service under test. It returns errs kinds, as service
@@ -56,6 +58,14 @@ func (g *greeter) last() string {
 func (g *greeter) Greet(ctx context.Context, req *connectrpc.Request[greetv1.GreetRequest]) (*connectrpc.Response[greetv1.GreetResponse], error) {
 	g.seen(ctx)
 	switch req.Msg.Name {
+	case "fields":
+		var v validate.Validator
+		v.Check("name", "is not a name")
+		v.Check("items[1].sku", validate.Required(""))
+		return nil, fmt.Errorf("greet: %w", v.Err())
+	case "whoami":
+		c, _ := auth.FromContext(ctx)
+		return connectrpc.NewResponse(&greetv1.GreetResponse{Greeting: "hi " + c.Subject}), nil
 	case "":
 		return nil, errs.New(errs.NotFound, "no name")
 	case "panic":
@@ -492,6 +502,8 @@ func TestErrorMapping(t *testing.T) {
 		{errs.New(errs.Unauthorized, "login"), connectrpc.CodeUnauthenticated, "login", errs.Unauthorized},
 		{errs.New(errs.Forbidden, "no"), connectrpc.CodePermissionDenied, "no", errs.Forbidden},
 		{errs.New(errs.Unavailable, "later"), connectrpc.CodeUnavailable, "later", errs.Unavailable},
+		{errs.New(errs.RateLimited, "slow down"), connectrpc.CodeResourceExhausted, "slow down", errs.RateLimited},
+		{errs.New(errs.Kind(200), "new kind"), connectrpc.CodeUnknown, "new kind", errs.Internal},
 		{fmt.Errorf("repo: %w", errs.New(errs.NotFound, "order 7")), connectrpc.CodeNotFound, "order 7", errs.NotFound},
 		{errors.New("dsn=secret"), connectrpc.CodeInternal, "internal error", errs.Internal},
 		{fmt.Errorf("q: %w", context.DeadlineExceeded), connectrpc.CodeDeadlineExceeded, "deadline_exceeded", errs.Unavailable},
