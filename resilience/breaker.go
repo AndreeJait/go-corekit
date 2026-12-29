@@ -1,4 +1,5 @@
-// Package resilience protects calls to other services.
+// Package resilience protects calls to other services with a circuit breaker
+// ([Breaker]) and a limit on calls at the same time ([Bulkhead]).
 //
 // [Breaker] is a circuit breaker: after a number of failures in a row it
 // "opens" and rejects calls at once with [ErrOpen], so a slow or broken
@@ -9,6 +10,11 @@
 //	b := resilience.NewBreaker(resilience.BreakerSettings{FailureThreshold: 5})
 //	err := b.Do(func() error { return client.Call(ctx) })
 //	if errors.Is(err, resilience.ErrOpen) { ... }
+//
+// [Bulkhead] keeps one slow dependency from using up the whole service:
+//
+//	bh := resilience.NewBulkhead(20, 100*time.Millisecond)
+//	err := bh.Do(ctx, func(ctx context.Context) error { return client.Call(ctx) })
 package resilience
 
 import (
