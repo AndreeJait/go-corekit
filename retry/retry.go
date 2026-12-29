@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"time"
+
+	"github.com/AndreeJait/go-corekit/clock"
 )
 
 // Defaults for the zero fields of [Policy].
@@ -43,6 +45,9 @@ type Policy struct {
 	// RetryIf decides which errors are retried. Nil retries all errors.
 	// Permanent and context errors are never retried, whatever it says.
 	RetryIf func(error) bool
+	// Clock waits between calls. Nil is the real clock; tests can use a
+	// clock.Fake.
+	Clock clock.Clock
 }
 
 // Delay returns the wait after the given failed attempt (1 = after the
@@ -73,6 +78,9 @@ func (p Policy) withDefaults() Policy {
 		p.Multiplier = DefaultMultiplier
 	}
 	p.Jitter = min(max(p.Jitter, 0), 1)
+	if p.Clock == nil {
+		p.Clock = clock.Real()
+	}
 	return p
 }
 
@@ -110,12 +118,12 @@ func Do(ctx context.Context, p Policy, fn func(ctx context.Context) error) error
 		if p.Jitter > 0 {
 			wait -= time.Duration(rand.Float64() * p.Jitter * float64(wait))
 		}
-		t := time.NewTimer(wait)
+		t := p.Clock.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			t.Stop()
 			return join(ctx.Err(), err)
-		case <-t.C:
+		case <-t.C():
 		}
 	}
 }
