@@ -34,6 +34,7 @@ const (
 	Unauthorized             // the caller is not authenticated
 	Forbidden                // the caller is authenticated but not allowed
 	Unavailable              // a dependency is down or too slow; retrying later may work
+	RateLimited              // the caller sent too many requests; retrying later will work
 )
 
 var kindNames = [...]string{
@@ -44,6 +45,7 @@ var kindNames = [...]string{
 	Unauthorized: "unauthorized",
 	Forbidden:    "forbidden",
 	Unavailable:  "unavailable",
+	RateLimited:  "rate_limited",
 }
 
 var kindStatus = [...]int{
@@ -54,6 +56,7 @@ var kindStatus = [...]int{
 	Unauthorized: http.StatusUnauthorized,
 	Forbidden:    http.StatusForbidden,
 	Unavailable:  http.StatusServiceUnavailable,
+	RateLimited:  http.StatusTooManyRequests,
 }
 
 // String returns the kind in snake_case, for example "not_found".
@@ -83,6 +86,17 @@ type Error struct {
 	Msg string
 	// Err is the cause. It is logged but never shown to clients.
 	Err error
+	// Fields says which input fields are wrong, for [Invalid] errors. It is
+	// shown to clients. The validate package fills it.
+	Fields []Field
+}
+
+// Field is one wrong input field.
+type Field struct {
+	// Name is the path the client knows, for example "items[1].sku".
+	Name string `json:"field"`
+	// Message says what is wrong, for example "is required".
+	Message string `json:"message"`
 }
 
 // Error returns "msg: cause", or only one of them if the other is empty.
@@ -154,6 +168,15 @@ func Message(err error) string {
 		return e.Msg
 	}
 	return k.String()
+}
+
+// Fields returns the wrong input fields of the first [*Error] in err's
+// chain, or nil. Internal errors never have fields, so nothing leaks.
+func Fields(err error) []Field {
+	if e, ok := asError(err); ok && e.Kind != Internal {
+		return e.Fields
+	}
+	return nil
 }
 
 func asError(err error) (*Error, bool) {
