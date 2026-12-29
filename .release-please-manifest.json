@@ -17,5 +17,8 @@
   "http/echo": "0.1.0",
   "rpc/connect": "0.1.2",
   "scheduler/redis": "0.1.0",
-  "otel": "0.2.0"
+  "otel": "0.2.0",
+  "ratelimit/redis": "0.0.0",
+  "lock/postgres": "0.0.0",
+  "auth/jwt": "0.0.0"
 }
