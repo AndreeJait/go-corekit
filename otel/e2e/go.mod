@@ -6,7 +6,7 @@ require (
 	connectrpc.com/connect v1.21.1
 	connectrpc.com/grpchealth v1.5.0
 	connectrpc.com/otelconnect v0.12.1
-	github.com/AndreeJait/go-corekit v0.4.0
+	github.com/AndreeJait/go-corekit v0.6.0
 	github.com/AndreeJait/go-corekit/cache/redis v0.1.0
 	github.com/AndreeJait/go-corekit/idempotency/redis v0.1.0
 	github.com/AndreeJait/go-corekit/otel v0.0.0
