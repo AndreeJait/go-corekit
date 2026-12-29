@@ -40,11 +40,16 @@ type ErrorDetail struct {
 	Message   string `json:"message"`
 	RequestID string `json:"request_id,omitempty"`
 	TraceID   string `json:"trace_id,omitempty"`
+	// Fields lists the wrong input fields ([errs.Fields]).
+	Fields []errs.Field `json:"fields,omitempty"`
 }
 
 // WriteError writes err as an [ErrorBody] with the status of its [errs.Kind].
 // Internal errors get a generic message so causes do not leak; their full
 // text is logged with slog.Default() at error level.
+//
+// Errors with field details (see the validate package) list them in
+// "fields": [{"field":"items[1].sku","message":"is required"}].
 //
 // The body carries the request id (set by [RequestID]) and the trace id of
 // the context ([logger.TraceID]; tracing middleware such as the otel module's
@@ -64,6 +69,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		Message:   errs.Message(err),
 		RequestID: w.Header().Get(RequestIDHeader),
 		TraceID:   traceID,
+		Fields:    errs.Fields(err),
 	}})
 }
 
