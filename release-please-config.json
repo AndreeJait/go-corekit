@@ -31,7 +31,10 @@
         "http/echo",
         "rpc/connect",
         "scheduler/redis",
-        "otel"
+        "otel",
+        "ratelimit/redis",
+        "lock/postgres",
+        "auth/jwt"
       ]
     },
     "sql/postgres": {
@@ -105,6 +108,18 @@
     "otel": {
       "release-type": "go",
       "component": "otel"
+    },
+    "ratelimit/redis": {
+      "release-type": "go",
+      "component": "ratelimit/redis"
+    },
+    "lock/postgres": {
+      "release-type": "go",
+      "component": "lock/postgres"
+    },
+    "auth/jwt": {
+      "release-type": "go",
+      "component": "auth/jwt"
     }
   }
 }
