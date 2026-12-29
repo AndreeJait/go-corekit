@@ -14,11 +14,11 @@
   "outbox/postgres": "0.2.0",
   "outbox/mysql": "0.2.0",
   "http/gin": "0.1.1",
-  "http/echo": "0.1.0",
-  "rpc/connect": "0.1.2",
+  "http/echo": "0.2.0",
+  "rpc/connect": "0.2.0",
   "scheduler/redis": "0.1.0",
   "otel": "0.2.0",
-  "ratelimit/redis": "0.0.0",
-  "lock/postgres": "0.0.0",
-  "auth/jwt": "0.0.0"
+  "ratelimit/redis": "0.1.0",
+  "lock/postgres": "0.1.0",
+  "auth/jwt": "0.1.0"
 }
