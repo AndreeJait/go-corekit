@@ -11,6 +11,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/AndreeJait/go-corekit/lock"
 )
 
 // Schedule gives the next run time after a given time.
@@ -73,19 +75,14 @@ type Scheduler interface {
 	Run(ctx context.Context) error
 }
 
-// ErrLocked is returned by [Locker.Lock] when someone else holds the lock.
-var ErrLocked = errors.New("scheduler: lock is held")
+// The lock port moved to package lock. These names stay for one minor
+// version; use lock.Locker, lock.Lock and lock.ErrLocked in new code.
+type (
+	// Locker is [lock.Locker].
+	Locker = lock.Locker
+	// Lock is [lock.Lock].
+	Lock = lock.Lock
+)
 
-// Locker gives out locks that expire, shared by all instances of a service.
-type Locker interface {
-	// Lock takes the lock for key for at most ttl. It returns ErrLocked if
-	// the lock is held by someone else.
-	Lock(ctx context.Context, key string, ttl time.Duration) (Lock, error)
-}
-
-// Lock is a held lock.
-type Lock interface {
-	// Unlock releases the lock early. If the lock has already expired (and
-	// maybe been taken by someone else), Unlock does nothing and returns nil.
-	Unlock(ctx context.Context) error
-}
+// ErrLocked is [lock.ErrLocked].
+var ErrLocked = lock.ErrLocked
