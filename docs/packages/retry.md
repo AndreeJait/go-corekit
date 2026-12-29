@@ -32,6 +32,7 @@ err := retry.Do(ctx, retry.Policy{MaxAttempts: 5, InitialDelay: 200 * time.Milli
 | `MaxDelay` | 10 s | Cap for every wait |
 | `Jitter` | 0 | 0–1. 0.2 = each wait is 80–100% of the computed one |
 | `RetryIf` | retry all | Choose which errors are retried |
+| `Clock` | real | A [fake clock](clock.md) for tests |
 
 ## Never retried
 

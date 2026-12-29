@@ -7,7 +7,8 @@ the in-memory cache, or Kafka for NATS, does not change behaviour.
 |---|---|---|
 | `cache.Cache` | `cache/cachetest` | `cachetest.Run(t, newCache)` |
 | `pubsub.Publisher` + `Subscriber` | `pubsub/pubsubtest` | `pubsubtest.Run(t, newPair)` |
-| `scheduler.Locker` | `scheduler/schedulertest` | `schedulertest.RunLocker(t, newLocker)` |
+| `lock.Locker` | `lock/locktest` | `locktest.Run(t, newLocker)` |
+| `ratelimit.Limiter` | `ratelimit/ratelimittest` | `ratelimittest.Run(t, newLimiter)` |
 | `scheduler.Scheduler` | `scheduler/schedulertest` | `schedulertest.RunScheduler(t, newScheduler, newLocker)` |
 | `idempotency.Store` | `idempotency/idempotencytest` | `idempotencytest.Run(t, newStore)` |
 | `outbox.Store` | `outbox/outboxtest` | `outboxtest.Run(t, newStoreAndTxManager)` |
