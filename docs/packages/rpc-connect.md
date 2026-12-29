@@ -56,15 +56,35 @@ RPC codes.
 | `Unauthorized` | `unauthenticated` | 401 |
 | `Forbidden` | `permission_denied` | 403 |
 | `Unavailable` | `unavailable` | 503 |
+| `RateLimited` | `resource_exhausted` | 429 |
 | `Internal`, plain errors | `internal`, message `internal error` (cause logged, never sent) | 500 |
 
 Context deadline and cancel become `deadline_exceeded` and `canceled`. A `*connect.Error` returned
 by a handler is kept as it is.
 
 In clients, `Errors()` maps back: `aborted` and `failed_precondition` also become `Conflict`;
-`deadline_exceeded` and `resource_exhausted` become `Unavailable`; unknown codes are `Internal`. The
+`deadline_exceeded` becomes `Unavailable`; unknown codes are `Internal`. The
 `*connect.Error` stays in the chain, so `errors.As` and `connect.CodeOf` still work.
 `ToConnectError` and `FromConnectError` do the same by hand.
+
+Wrong input fields ([validate](validate.md)) are sent as a `google.rpc.BadRequest` detail, the standard
+one for gRPC, and read back into `errs.Fields` by clients that use `Errors()`.
+
+## Rate limits and tokens
+
+```go
+mux.Handle(ordersv1connect.NewOrderServiceHandler(handler,
+    connectkit.ServerOptions(log, 10*time.Second),
+    connect.WithInterceptors( // after ServerOptions, so refusals are logged and mapped
+        connectkit.Authenticate(verifier),
+        connectkit.RateLimit(limiter, connectkit.BySubject))))
+```
+
+- `Authenticate(v)` checks the bearer token in the `authorization` metadata with an
+  [`auth.Verifier`](auth.md): `unauthenticated` without a good one, else the claims are in the context.
+- `RateLimit(l, key)` answers `resource_exhausted` over the limit of a [limiter](ratelimit.md), with
+  `Retry-After` in the metadata. Count `ByPeer` (address of the connection), `BySubject` (after
+  `Authenticate`), or with your own function. A stream counts as one call.
 
 ## Health and reflection
 

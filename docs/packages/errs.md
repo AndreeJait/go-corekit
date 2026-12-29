@@ -36,6 +36,13 @@ errs.Message(err)             // "order 42 not found": safe for clients
 | `Unauthorized` | 401 | not logged in |
 | `Forbidden` | 403 | logged in, not allowed |
 | `Unavailable` | 503 | dependency down or too slow |
+| `RateLimited` | 429 | too many requests from this caller |
+
+## Fields
+
+An `Invalid` error can say which input fields are wrong: `errs.Fields(err)` returns the list, and
+[httpx](httpx.md#errors) and [rpc/connect](rpc-connect.md) send it to the client. The
+[validate](validate.md) package fills it.
 
 Rules:
 

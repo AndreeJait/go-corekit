@@ -35,8 +35,10 @@ The root module (standard library only) gives you:
 | `config`, `logger`, `errs` | env config, `slog` with context fields, typed errors → status codes |
 | `httpx`, `health` | `net/http` server, middleware, JSON helpers; liveness/readiness |
 | `debug` | debug server: pprof, runtime stats, build info, live log level |
-| `retry`, `resilience`, `httpclient` | backoff with jitter; circuit breaker; HTTP client with both |
-| `cache`, `pubsub`, `sqldb`, `scheduler`, `idempotency` | ports + in-memory adapters + shared test suites |
+| `validate`, `page`, `id` | request validation with every wrong field; signed page cursors; ids that sort by time |
+| `retry`, `resilience`, `httpclient` | backoff with jitter; circuit breaker and bulkhead; HTTP client |
+| `clock`, `featureflag` | time a test can control; feature flags |
+| `cache`, `pubsub`, `sqldb`, `scheduler`, `lock`, `idempotency`, `ratelimit`, `auth` | ports + in-memory adapters + shared test suites |
 
 Adapters are separate modules. Install only the ones you use, for example:
 
