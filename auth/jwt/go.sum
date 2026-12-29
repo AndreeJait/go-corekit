@@ -1,0 +1,4 @@
+github.com/AndreeJait/go-corekit v0.6.0 h1:AvtOX5tc9jyQW3xa5IN4fuWqrpe9n9dJvZyu/guorFU=
+github.com/AndreeJait/go-corekit v0.6.0/go.mod h1:g5vqOPvsO+ZcaKUXqh78+iEHm4hUjCeexq8U+7/Wry0=
+github.com/golang-jwt/jwt/v5 v5.4.0 h1:jJN4zDEjOuLrf58D7fEGYMrWDiGczMt+IavHmCc8lvM=
+github.com/golang-jwt/jwt/v5 v5.4.0/go.mod h1:fxCRLWMO43lRc8nhHWY6LGqRcf+1gQWArsqaEUEa5bE=
