@@ -3,7 +3,7 @@ module github.com/AndreeJait/go-corekit/mongo
 go 1.26.0
 
 require (
-	github.com/AndreeJait/go-corekit v0.3.0
+	github.com/AndreeJait/go-corekit v0.4.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/mongodb v0.45.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
